@@ -1,0 +1,20 @@
+# Dependencias
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Compilación del frontend
+dist/
+build/
+
+# Archivos de entorno con datos sensibles
+.env
+.env.local
+.env.*.local
+
+# Sistema y editor
+.DS_Store
+Thumbs.db
+.vscode/
