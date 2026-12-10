@@ -1,7 +1,12 @@
 import { useState, useEffect } from 'react';
 import { obtenerUrlImagenMoto } from '../utils/imagenMoto';
 
-export default function PanelCliente({ usuario, setVista, exitoCompra }) {
+export default function PanelCliente({
+  usuario,
+  setVista,
+  cerrarSesion,
+  exitoCompra,
+}) {
   const [seccionActiva, setSeccionActiva] = useState('pedidos');
   const [pedidos, setPedidos] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -17,12 +22,12 @@ export default function PanelCliente({ usuario, setVista, exitoCompra }) {
       setCargando(true);
       setErrorMsg('');
       try {
-        const resp = await fetch(
-          `${import.meta.env.VITE_API_URL || (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + ""}/pedidos/cliente/${usuario.id}`
-        );
+        const baseUrl =
+          import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+        const resp = await fetch(`${baseUrl}/pedidos/cliente/${usuario.id}`);
         if (!resp.ok) throw new Error();
         const data = await resp.json();
-        setPedidos(data);
+        setPedidos(Array.isArray(data) ? data : []);
       } catch {
         setErrorMsg('No se pudieron cargar tus pedidos.');
       } finally {
@@ -153,11 +158,22 @@ export default function PanelCliente({ usuario, setVista, exitoCompra }) {
 
           <hr className="text-secondary" />
 
-          <div className="d-flex align-items-center text-light">
-            <i className="bi bi-person-circle fs-4 me-2 text-info"></i>
-            <strong className="text-truncate">
-              {usuario?.nombre || usuario?.correo || 'Cliente'}
-            </strong>
+          <div className="d-flex flex-column gap-2">
+            <div className="d-flex align-items-center text-light">
+              <i className="bi bi-person-circle fs-4 me-2 text-info"></i>
+              <strong className="text-truncate">
+                {usuario?.nombre || usuario?.correo || 'Cliente'}
+              </strong>
+            </div>
+            {cerrarSesion && (
+              <button
+                type="button"
+                onClick={cerrarSesion}
+                className="btn btn-outline-danger btn-sm text-start"
+              >
+                <i className="bi bi-box-arrow-right me-2"></i>Cerrar Sesión
+              </button>
+            )}
           </div>
         </aside>
 

@@ -71,7 +71,8 @@ export default function App() {
   const rolActual = usuario ? normalizarRol(usuario.rol) : null;
   const esVistaAdmin = vista === 'admin' && rolActual === 'administrador';
   const esVistaEmpleado = vista === 'empleado' && rolActual === 'empleado';
-  const ocultarChromeGlobal = esVistaAdmin || esVistaEmpleado;
+  const esVistaCliente = vista === 'cliente' && Boolean(usuario);
+  const ocultarChromeGlobal = esVistaAdmin || esVistaEmpleado || esVistaCliente;
 
   const guardarCarrito = (nuevoCarrito) => {
     setCarrito(nuevoCarrito);
@@ -277,10 +278,11 @@ export default function App() {
         />
       )}
 
-      {vista === 'cliente' && usuario && (
+      {esVistaCliente && (
         <PanelCliente
           usuario={usuario}
           setVista={cambiarVista}
+          cerrarSesion={cerrarSesion}
           exitoCompra={exitoCompra}
         />
       )}
