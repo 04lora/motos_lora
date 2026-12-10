@@ -39,7 +39,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     const cargarUsuarios = async () => {
       setCargandoUsuarios(true);
       try {
-        const resp = await fetch('http://127.0.0.1:8000/usuarios/');
+        const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/usuarios/');
         if (!resp.ok) throw new Error();
         const data = await resp.json();
         setUsuarios(data);
@@ -54,7 +54,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     const cargarMotos = async () => {
       setCargandoMotos(true);
       try {
-        const resp = await fetch('http://127.0.0.1:8000/motos/');
+        const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/motos/');
         if (!resp.ok) throw new Error();
         const data = await resp.json();
         setMotos(data);
@@ -92,7 +92,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     const nuevoRol = seleccionRoles[usr.id] || usr.rol;
 
     try {
-      const resp = await fetch(`http://127.0.0.1:8000/usuarios/${usr.id}/rol`, {
+      const resp = await fetch(`${import.meta.env.VITE_API_URL || (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + ""}/usuarios/${usr.id}/rol`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -159,8 +159,8 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
 
     const esEdicion = Boolean(formMoto.id);
     const url = esEdicion
-      ? `http://127.0.0.1:8000/motos/${formMoto.id}`
-      : 'http://127.0.0.1:8000/motos/';
+      ? `${import.meta.env.VITE_API_URL || (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + ""}/motos/${formMoto.id}`
+      : (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/motos/';
     const metodo = esEdicion ? 'PUT' : 'POST';
 
     try {
@@ -206,7 +206,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     if (!confirmar) return;
 
     try {
-      const resp = await fetch(`http://127.0.0.1:8000/motos/${moto.id}`, {
+      const resp = await fetch(`${import.meta.env.VITE_API_URL || (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + ""}/motos/${moto.id}`, {
         method: 'DELETE',
       });
 

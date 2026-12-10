@@ -36,7 +36,7 @@ export default function RecuperarContrasena({ onVolverLogin }) {
     setCargando(true);
     try {
       const resp = await fetch(
-        'http://127.0.0.1:8000/auth/solicitar-recuperacion',
+        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/auth/solicitar-recuperacion',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -88,7 +88,7 @@ export default function RecuperarContrasena({ onVolverLogin }) {
     setCargando(true);
     try {
       const resp = await fetch(
-        'http://127.0.0.1:8000/auth/confirmar-recuperacion',
+        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/auth/confirmar-recuperacion',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

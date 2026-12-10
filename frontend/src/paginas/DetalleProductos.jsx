@@ -19,7 +19,7 @@ export default function DetalleProductos({
     if (!motoSeleccionada?.id) return;
 
     let activo = true;
-    fetch(`http://127.0.0.1:8000/motos/${motoSeleccionada.id}`)
+    fetch(`${import.meta.env.VITE_API_URL || (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + ""}/motos/${motoSeleccionada.id}`)
       .then((resp) => (resp.ok ? resp.json() : null))
       .then((data) => {
         if (activo && data) {

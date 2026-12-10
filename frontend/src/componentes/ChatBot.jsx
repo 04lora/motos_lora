@@ -22,7 +22,7 @@ export default function ChatBot({ usuario }) {
 
   useEffect(() => {
     let activo = true;
-    fetch('http://127.0.0.1:8000/chatbot/faq')
+    fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/chatbot/faq')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (activo && Array.isArray(data?.preguntas_frecuentes)) {
@@ -55,7 +55,7 @@ export default function ChatBot({ usuario }) {
     setEnviando(true);
 
     try {
-      const resp = await fetch('http://127.0.0.1:8000/chatbot/consulta', {
+      const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/chatbot/consulta', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

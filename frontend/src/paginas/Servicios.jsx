@@ -17,7 +17,7 @@ export default function Servicios({ usuario, setVista }) {
   useEffect(() => {
     let activo = true;
 
-    fetch('http://127.0.0.1:8000/servicios/')
+    fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/servicios/')
       .then((resp) => {
         if (!resp.ok) throw new Error();
         return resp.json();
@@ -63,7 +63,7 @@ export default function Servicios({ usuario, setVista }) {
     setMensajeExito('');
 
     try {
-      const resp = await fetch('http://127.0.0.1:8000/contacto/', {
+      const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/contacto/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

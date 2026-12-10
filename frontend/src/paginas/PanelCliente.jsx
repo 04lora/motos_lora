@@ -18,7 +18,7 @@ export default function PanelCliente({ usuario, setVista, exitoCompra }) {
       setErrorMsg('');
       try {
         const resp = await fetch(
-          `http://127.0.0.1:8000/pedidos/cliente/${usuario.id}`
+          `${import.meta.env.VITE_API_URL || (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + ""}/pedidos/cliente/${usuario.id}`
         );
         if (!resp.ok) throw new Error();
         const data = await resp.json();

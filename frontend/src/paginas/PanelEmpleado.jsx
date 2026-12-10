@@ -30,7 +30,7 @@ export default function PanelEmpleado({ usuario, setVista, cerrarSesion }) {
     const cargarPedidos = async () => {
       setCargandoPedidos(true);
       try {
-        const resp = await fetch('http://127.0.0.1:8000/pedidos/empleado');
+        const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/pedidos/empleado');
         if (!resp.ok) throw new Error();
         const data = await resp.json();
         const lista = Array.isArray(data) ? data : [];
@@ -48,7 +48,7 @@ export default function PanelEmpleado({ usuario, setVista, cerrarSesion }) {
     const cargarSolicitudesServicios = async () => {
       setCargandoServicios(true);
       try {
-        const resp = await fetch('http://127.0.0.1:8000/contacto/');
+        const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/contacto/');
         if (!resp.ok) throw new Error();
         const data = await resp.json();
         const lista = Array.isArray(data) ? data : [];
@@ -97,7 +97,7 @@ export default function PanelEmpleado({ usuario, setVista, cerrarSesion }) {
 
     try {
       const resp = await fetch(
-        `http://127.0.0.1:8000/pedidos/${pedidoId}/estado`,
+        `${import.meta.env.VITE_API_URL || (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + ""}/pedidos/${pedidoId}/estado`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },

@@ -19,7 +19,7 @@ export default function Productos({
 
     const cargarMotos = async () => {
       try {
-        const resp = await fetch('http://127.0.0.1:8000/motos/');
+        const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/motos/');
         if (!resp.ok) throw new Error();
         const data = await resp.json();
         if (activo) {

@@ -176,7 +176,7 @@ export default function Checkout({
     setProcesando(true);
 
     try {
-      const respPedido = await fetch('http://127.0.0.1:8000/pedidos/', {
+      const respPedido = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/pedidos/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -200,7 +200,7 @@ export default function Checkout({
         throw new Error(dataPedido.detail || 'No se pudo crear el pedido.');
       }
 
-      const respPago = await fetch('http://127.0.0.1:8000/pagos/iniciar', {
+      const respPago = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/pagos/iniciar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
