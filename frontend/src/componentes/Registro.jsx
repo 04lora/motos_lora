@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const FORM_USUARIO_VACIO = {
+const FORM_REGISTRO_VACIO = {
   correo: "",
   contrasena: "",
   confirmarClave: "",
@@ -10,66 +10,131 @@ const FORM_USUARIO_VACIO = {
   numeroDocumento: "",
   telefono: "",
   ciudad: "Medellín",
-  aceptaTerminos: true,
-  aceptaDatos: true,
-  rol: "cliente",
+  aceptaTerminos: false,
+  aceptaDatos: false,
 };
 
-export default function ModalAgregarUsuario({ abierto, onCerrar, onUsuarioCreado }) {
-  const [form, setForm] = useState(FORM_USUARIO_VACIO);
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState("");
+function validarCampoIndividual(campo, valor, formActual) {
+  const texto = typeof valor === "string" ? valor.trim() : valor;
 
-  if (!abierto) return null;
+  switch (campo) {
+    case "nombres":
+      if (!texto) return "Los nombres son obligatorios.";
+      if (texto.length < 2) return "Mínimo 2 caracteres.";
+      if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto))
+        return "Solo se permiten letras y espacios.";
+      return "";
+
+    case "apellidos":
+      if (!texto) return "Los apellidos son obligatorios.";
+      if (texto.length < 2) return "Mínimo 2 caracteres.";
+      if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto))
+        return "Solo se permiten letras y espacios.";
+      return "";
+
+    case "numeroDocumento":
+      if (!texto) return "El documento es obligatorio.";
+      if (!/^\d{6,12}$/.test(texto))
+        return "Debe contener entre 6 y 12 números.";
+      return "";
+
+    case "telefono":
+      if (!texto) return "El teléfono es obligatorio.";
+      if (!/^\d{7,15}$/.test(texto))
+        return "Debe contener entre 7 y 15 números.";
+      return "";
+
+    case "ciudad":
+      if (!texto) return "La ciudad es obligatoria.";
+      if (texto.length < 2) return "Ingresa una ciudad válida.";
+      return "";
+
+    case "correo":
+      if (!texto) return "El correo es obligatorio.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto))
+        return "Formato de correo inválido (ej: usuario@dominio.com).";
+      return "";
+
+    case "contrasena":
+      if (!valor) return "La contraseña es obligatoria.";
+      if (valor.length < 6) return "Debe tener al menos 6 caracteres.";
+      return "";
+
+    case "confirmarClave":
+      if (!valor) return "Confirma tu contraseña.";
+      if (valor !== formActual.contrasena)
+        return "Las contraseñas no coinciden.";
+      return "";
+
+    case "aceptaTerminos":
+      return valor ? "" : "Debes aceptar los Términos y Condiciones.";
+
+    case "aceptaDatos":
+      return valor ? "" : "Debes autorizar el Tratamiento de Datos.";
+
+    default:
+      return "";
+  }
+}
+
+export default function Registro({ onRegistroExitoso, onVolverLogin }) {
+  const [form, setForm] = useState(FORM_REGISTRO_VACIO);
+  const [errores, setErrores] = useState({});
+  const [tocados, setTocados] = useState({});
+  const [enviando, setEnviando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState("");
 
   const actualizarCampo = (campo, valor) => {
-    setForm((prev) => ({ ...prev, [campo]: valor }));
+    const nuevoForm = { ...form, [campo]: valor };
+    setForm(nuevoForm);
+    setTocados((prev) => ({ ...prev, [campo]: true }));
+
+    const msgError = validarCampoIndividual(campo, valor, nuevoForm);
+    setErrores((prev) => {
+      const actualizados = { ...prev, [campo]: msgError };
+      // Si cambia la contraseña, revalidar confirmarClave en tiempo real
+      if (campo === "contrasena" && tocados.confirmarClave) {
+        actualizados.confirmarClave = validarCampoIndividual(
+          "confirmarClave",
+          nuevoForm.confirmarClave,
+          nuevoForm
+        );
+      }
+      return actualizados;
+    });
   };
 
-  const cerrarConLimpieza = () => {
-    setError("");
-    setForm(FORM_USUARIO_VACIO);
-    onCerrar();
+  const marcarTocado = (campo) => {
+    setTocados((prev) => ({ ...prev, [campo]: true }));
+    const msgError = validarCampoIndividual(campo, form[campo], form);
+    setErrores((prev) => ({ ...prev, [campo]: msgError }));
+  };
+
+  const claseInput = (campo) => {
+    if (!tocados[campo]) return "form-control";
+    return errores[campo] ? "form-control is-invalid" : "form-control is-valid";
   };
 
   const manejarEnvio = async (e) => {
     e.preventDefault();
-    setError("");
+    setErrorServidor("");
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.correo.trim())) {
-      setError("Ingresa un correo electrónico válido.");
-      return;
-    }
-    if (form.contrasena.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres.");
-      return;
-    }
-    if (form.confirmarClave !== form.contrasena) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
-    if (form.nombres.trim().length < 2) {
-      setError("Los nombres deben tener al menos 2 caracteres.");
-      return;
-    }
-    if (form.apellidos.trim().length < 2) {
-      setError("Los apellidos deben tener al menos 2 caracteres.");
-      return;
-    }
-    if (!/^\d{6,12}$/.test(form.numeroDocumento.trim())) {
-      setError("El número de documento debe tener entre 6 y 12 dígitos.");
-      return;
-    }
-    if (!/^\d{7,15}$/.test(form.telefono.trim())) {
-      setError("El teléfono debe tener entre 7 y 15 dígitos.");
-      return;
-    }
-    if (!form.ciudad.trim()) {
-      setError("La ciudad es obligatoria.");
-      return;
-    }
-    if (!form.aceptaTerminos || !form.aceptaDatos) {
-      setError("Debes marcar términos y autorización de datos.");
+    const nuevosTocados = {};
+    const nuevosErrores = {};
+    let hayErrores = false;
+
+    Object.keys(FORM_REGISTRO_VACIO).forEach((campo) => {
+      nuevosTocados[campo] = true;
+      const err = validarCampoIndividual(campo, form[campo], form);
+      nuevosErrores[campo] = err;
+      if (err) hayErrores = true;
+    });
+
+    setTocados(nuevosTocados);
+    setErrores(nuevosErrores);
+
+    if (hayErrores) {
+      setErrorServidor("Por favor corrige los campos marcados en rojo.");
       return;
     }
 
@@ -79,186 +144,121 @@ export default function ModalAgregarUsuario({ abierto, onCerrar, onUsuarioCreado
       const apellidosLimpios = form.apellidos.trim();
       const nombreCompleto = `${nombresLimpios} ${apellidosLimpios}`.trim();
 
-      const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + "/auth/registro", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          correo: form.correo.trim().toLowerCase(),
-          contrasena: form.contrasena,
-          confirmarClave: form.confirmarClave,
-          nombres: nombresLimpios,
-          apellidos: apellidosLimpios,
-          nombre: nombreCompleto,
-          tipoDocumento: form.tipoDocumento,
-          numeroDocumento: form.numeroDocumento.trim(),
-          telefono: form.telefono.trim(),
-          ciudad: form.ciudad.trim(),
-          aceptaTerminos: form.aceptaTerminos,
-          aceptaDatos: form.aceptaDatos,
-          rol: form.rol,
-        }),
-      });
+      const resp = await fetch(
+        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") +
+          "/auth/registro",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            correo: form.correo.trim().toLowerCase(),
+            contrasena: form.contrasena,
+            confirmarClave: form.confirmarClave,
+            nombres: nombresLimpios,
+            apellidos: apellidosLimpios,
+            nombre: nombreCompleto,
+            tipoDocumento: form.tipoDocumento,
+            numeroDocumento: form.numeroDocumento.trim(),
+            telefono: form.telefono.trim(),
+            ciudad: form.ciudad.trim(),
+            aceptaTerminos: form.aceptaTerminos,
+            aceptaDatos: form.aceptaDatos,
+            rol: "cliente",
+          }),
+        }
+      );
 
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        setError(
+        setErrorServidor(
           typeof data.detail === "string"
             ? data.detail
             : Array.isArray(data.detail)
               ? data.detail.map((d) => d.msg).join(", ")
-              : "No se pudo crear el usuario."
+              : "No se pudo completar el registro."
         );
         return;
       }
 
-      setForm(FORM_USUARIO_VACIO);
-      if (typeof onUsuarioCreado === "function") {
-        onUsuarioCreado(data);
+      setForm(FORM_REGISTRO_VACIO);
+      setTocados({});
+      setErrores({});
+
+      if (typeof onRegistroExitoso === "function") {
+        onRegistroExitoso(data);
+      } else if (typeof onVolverLogin === "function") {
+        onVolverLogin();
       }
-      onCerrar();
     } catch {
-      setError("Error de conexión con el servidor.");
+      setErrorServidor("Error de conexión con el servidor.");
     } finally {
       setEnviando(false);
     }
   };
 
   return (
-    <div
-      className="modal fade show d-block"
-      tabIndex="-1"
-      role="dialog"
-      aria-modal="true"
-      style={{
-        backgroundColor: "rgba(0, 0, 0, 0.72)",
-        overflowY: "auto",
-        padding: "24px 12px",
-      }}
-      onClick={cerrarConLimpieza}
-    >
-      <div
-        className="modal-dialog modal-lg"
-        style={{ margin: "0 auto" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div
-          className="modal-content text-light border border-secondary rounded-4 shadow-lg overflow-hidden"
-          style={{ backgroundColor: "#1e2229", color: "#f8f9fa" }}
-        >
-          <div
-            className="modal-header border-secondary"
-            style={{ backgroundColor: "#1e2229", color: "#f8f9fa" }}
-          >
-            <h5 className="modal-title fw-bold text-warning">
-              Agregar Nuevo Usuario
-            </h5>
-            <button
-              type="button"
-              className="btn-close btn-close-white"
-              aria-label="Cerrar"
-              onClick={cerrarConLimpieza}
-            ></button>
-          </div>
+    <main className="container py-5">
+      <div className="row justify-content-center">
+        <div className="col-md-8 col-lg-7">
+          <div className="card shadow border rounded-4 p-4 bg-white text-dark">
+            <div className="text-center mb-4">
+              <i className="bi bi-person-plus-fill fs-1 text-danger"></i>
+              <h3 className="fw-bold mt-2">Crear una cuenta nueva</h3>
+              <p className="text-muted small mb-0">
+                Regístrate en Motos Lora para comprar y gestionar tus pedidos
+              </p>
+            </div>
 
-          <form
-            onSubmit={manejarEnvio}
-            style={{ backgroundColor: "#1e2229", color: "#f8f9fa" }}
-          >
-            <div
-              className="modal-body"
-              style={{ backgroundColor: "#1e2229", color: "#f8f9fa" }}
-            >
-              {error && (
-                <div className="alert alert-danger py-2" role="alert">
-                  {error}
-                </div>
-              )}
+            {errorServidor && (
+              <div className="alert alert-danger py-2" role="alert">
+                {errorServidor}
+              </div>
+            )}
 
+            <form onSubmit={manejarEnvio} noValidate>
               <div className="row g-3">
-                {/* 1. Correo electrónico */}
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    1. Correo electrónico
-                  </label>
-                  <input
-                    type="email"
-                    className="form-control bg-dark text-light border-secondary"
-                    value={form.correo}
-                    onChange={(e) => actualizarCampo("correo", e.target.value)}
-                    placeholder="correo@ejemplo.com"
-                    required
-                  />
-                </div>
-
-                {/* 2. Contraseña */}
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    2. Contraseña
-                  </label>
-                  <input
-                    type="password"
-                    className="form-control bg-dark text-light border-secondary"
-                    value={form.contrasena}
-                    onChange={(e) => actualizarCampo("contrasena", e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    required
-                  />
-                </div>
-
-                {/* 3. Confirmar contraseña */}
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    3. Confirmar contraseña
-                  </label>
-                  <input
-                    type="password"
-                    className="form-control bg-dark text-light border-secondary"
-                    value={form.confirmarClave}
-                    onChange={(e) => actualizarCampo("confirmarClave", e.target.value)}
-                    placeholder="Repite la contraseña"
-                    required
-                  />
-                </div>
-
-                {/* 4. Nombres */}
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    4. Nombres
-                  </label>
+                  <label className="form-label fw-semibold">Nombres</label>
                   <input
                     type="text"
-                    className="form-control bg-dark text-light border-secondary"
+                    className={claseInput("nombres")}
                     value={form.nombres}
                     onChange={(e) => actualizarCampo("nombres", e.target.value)}
-                    placeholder="Escribe los nombres"
-                    required
+                    onBlur={() => marcarTocado("nombres")}
+                    placeholder="Tus nombres"
                   />
+                  {tocados.nombres && errores.nombres && (
+                    <div className="invalid-feedback">{errores.nombres}</div>
+                  )}
                 </div>
 
-                {/* 5. Apellidos */}
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    5. Apellidos
-                  </label>
+                  <label className="form-label fw-semibold">Apellidos</label>
                   <input
                     type="text"
-                    className="form-control bg-dark text-light border-secondary"
+                    className={claseInput("apellidos")}
                     value={form.apellidos}
-                    onChange={(e) => actualizarCampo("apellidos", e.target.value)}
-                    placeholder="Escribe los apellidos"
-                    required
+                    onChange={(e) =>
+                      actualizarCampo("apellidos", e.target.value)
+                    }
+                    onBlur={() => marcarTocado("apellidos")}
+                    placeholder="Tus apellidos"
                   />
+                  {tocados.apellidos && errores.apellidos && (
+                    <div className="invalid-feedback">{errores.apellidos}</div>
+                  )}
                 </div>
 
-                {/* 6. Tipo de documento */}
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    6. Tipo de documento
+                  <label className="form-label fw-semibold">
+                    Tipo de documento
                   </label>
                   <select
-                    className="form-select bg-dark text-light border-secondary"
+                    className="form-select"
                     value={form.tipoDocumento}
-                    onChange={(e) => actualizarCampo("tipoDocumento", e.target.value)}
+                    onChange={(e) =>
+                      actualizarCampo("tipoDocumento", e.target.value)
+                    }
                   >
                     <option value="CC">Cédula de Ciudadanía (CC)</option>
                     <option value="TI">Tarjeta de Identidad (TI)</option>
@@ -267,128 +267,204 @@ export default function ModalAgregarUsuario({ abierto, onCerrar, onUsuarioCreado
                   </select>
                 </div>
 
-                {/* 7. Número de documento */}
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    7. Número de documento
+                  <label className="form-label fw-semibold">
+                    Número de documento
                   </label>
                   <input
                     type="text"
-                    className="form-control bg-dark text-light border-secondary"
+                    inputMode="numeric"
+                    className={claseInput("numeroDocumento")}
                     value={form.numeroDocumento}
-                    onChange={(e) => actualizarCampo("numeroDocumento", e.target.value)}
-                    placeholder="N° de documento"
-                    required
+                    onChange={(e) =>
+                      actualizarCampo(
+                        "numeroDocumento",
+                        e.target.value.replace(/\D/g, "")
+                      )
+                    }
+                    onBlur={() => marcarTocado("numeroDocumento")}
+                    placeholder="Ej: 1020304050"
+                    maxLength={12}
                   />
+                  {tocados.numeroDocumento && errores.numeroDocumento && (
+                    <div className="invalid-feedback">
+                      {errores.numeroDocumento}
+                    </div>
+                  )}
                 </div>
 
-                {/* 8. Teléfono de contacto */}
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    8. Teléfono de contacto
-                  </label>
+                  <label className="form-label fw-semibold">Teléfono</label>
                   <input
                     type="text"
-                    className="form-control bg-dark text-light border-secondary"
+                    inputMode="numeric"
+                    className={claseInput("telefono")}
                     value={form.telefono}
-                    onChange={(e) => actualizarCampo("telefono", e.target.value)}
-                    placeholder="Ingresa el teléfono"
-                    required
+                    onChange={(e) =>
+                      actualizarCampo(
+                        "telefono",
+                        e.target.value.replace(/\D/g, "")
+                      )
+                    }
+                    onBlur={() => marcarTocado("telefono")}
+                    placeholder="Ej: 3001234567"
+                    maxLength={15}
                   />
+                  {tocados.telefono && errores.telefono && (
+                    <div className="invalid-feedback">{errores.telefono}</div>
+                  )}
                 </div>
 
-                {/* 9. Ciudad */}
                 <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    9. Ciudad
-                  </label>
+                  <label className="form-label fw-semibold">Ciudad</label>
                   <input
                     type="text"
-                    className="form-control bg-dark text-light border-secondary"
+                    className={claseInput("ciudad")}
                     value={form.ciudad}
                     onChange={(e) => actualizarCampo("ciudad", e.target.value)}
+                    onBlur={() => marcarTocado("ciudad")}
                     placeholder="Medellín"
-                    required
                   />
+                  {tocados.ciudad && errores.ciudad && (
+                    <div className="invalid-feedback">{errores.ciudad}</div>
+                  )}
                 </div>
 
-                {/* Rol del usuario */}
-                <div className="col-md-6">
-                  <label className="form-label fw-semibold" style={{ color: "#f8f9fa" }}>
-                    Rol
+                <div className="col-12">
+                  <label className="form-label fw-semibold">
+                    Correo electrónico
                   </label>
-                  <select
-                    className="form-select bg-dark text-light border-secondary"
-                    value={form.rol}
-                    onChange={(e) => actualizarCampo("rol", e.target.value)}
-                  >
-                    <option value="cliente">Cliente</option>
-                    <option value="empleado">Empleado</option>
-                    <option value="administrador">Administrador</option>
-                  </select>
+                  <input
+                    type="email"
+                    className={claseInput("correo")}
+                    value={form.correo}
+                    onChange={(e) => actualizarCampo("correo", e.target.value)}
+                    onBlur={() => marcarTocado("correo")}
+                    placeholder="correo@ejemplo.com"
+                  />
+                  {tocados.correo && errores.correo && (
+                    <div className="invalid-feedback">{errores.correo}</div>
+                  )}
                 </div>
 
-                {/* 10 y 11. Términos y Tratamiento de Datos */}
-                <div className="col-12 pt-1 d-flex flex-column gap-2">
-                  <div className="form-check">
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">Contraseña</label>
+                  <input
+                    type="password"
+                    className={claseInput("contrasena")}
+                    value={form.contrasena}
+                    onChange={(e) =>
+                      actualizarCampo("contrasena", e.target.value)
+                    }
+                    onBlur={() => marcarTocado("contrasena")}
+                    placeholder="Mínimo 6 caracteres"
+                  />
+                  {tocados.contrasena && errores.contrasena && (
+                    <div className="invalid-feedback">
+                      {errores.contrasena}
+                    </div>
+                  )}
+                </div>
+
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold">
+                    Confirmar contraseña
+                  </label>
+                  <input
+                    type="password"
+                    className={claseInput("confirmarClave")}
+                    value={form.confirmarClave}
+                    onChange={(e) =>
+                      actualizarCampo("confirmarClave", e.target.value)
+                    }
+                    onBlur={() => marcarTocado("confirmarClave")}
+                    placeholder="Repite la contraseña"
+                  />
+                  {tocados.confirmarClave && errores.confirmarClave && (
+                    <div className="invalid-feedback">
+                      {errores.confirmarClave}
+                    </div>
+                  )}
+                </div>
+
+                <div className="col-12 pt-1">
+                  <div className="form-check mb-2">
                     <input
-                      id="modal-acepta-terminos"
+                      id="reg-terminos"
                       type="checkbox"
-                      className="form-check-input"
+                      className={`form-check-input ${
+                        tocados.aceptaTerminos && errores.aceptaTerminos
+                          ? "is-invalid"
+                          : ""
+                      }`}
                       checked={form.aceptaTerminos}
-                      onChange={(e) => actualizarCampo("aceptaTerminos", e.target.checked)}
+                      onChange={(e) =>
+                        actualizarCampo("aceptaTerminos", e.target.checked)
+                      }
                     />
                     <label
-                      htmlFor="modal-acepta-terminos"
-                      className="form-check-label"
-                      style={{ color: "#f8f9fa" }}
+                      htmlFor="reg-terminos"
+                      className="form-check-label small"
                     >
-                      10. Acepto los Términos y Condiciones.
+                      Acepto los Términos y Condiciones.
                     </label>
+                    {tocados.aceptaTerminos && errores.aceptaTerminos && (
+                      <div className="invalid-feedback d-block">
+                        {errores.aceptaTerminos}
+                      </div>
+                    )}
                   </div>
 
                   <div className="form-check">
                     <input
-                      id="modal-acepta-datos"
+                      id="reg-datos"
                       type="checkbox"
-                      className="form-check-input"
+                      className={`form-check-input ${
+                        tocados.aceptaDatos && errores.aceptaDatos
+                          ? "is-invalid"
+                          : ""
+                      }`}
                       checked={form.aceptaDatos}
-                      onChange={(e) => actualizarCampo("aceptaDatos", e.target.checked)}
+                      onChange={(e) =>
+                        actualizarCampo("aceptaDatos", e.target.checked)
+                      }
                     />
                     <label
-                      htmlFor="modal-acepta-datos"
-                      className="form-check-label"
-                      style={{ color: "#f8f9fa" }}
+                      htmlFor="reg-datos"
+                      className="form-check-label small"
                     >
-                      11. Autorizo el Tratamiento de Datos Personales.
+                      Autorizo el Tratamiento de Datos Personales.
                     </label>
+                    {tocados.aceptaDatos && errores.aceptaDatos && (
+                      <div className="invalid-feedback d-block">
+                        {errores.aceptaDatos}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div
-              className="modal-footer border-secondary"
-              style={{ backgroundColor: "#1e2229", color: "#f8f9fa" }}
-            >
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={cerrarConLimpieza}
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="btn btn-danger btn-sm"
-                disabled={enviando}
-              >
-                {enviando ? "Guardando..." : "Guardar Usuario"}
-              </button>
-            </div>
-          </form>
+              <div className="d-grid gap-2 mt-4">
+                <button
+                  type="submit"
+                  className="btn btn-danger fw-semibold"
+                  disabled={enviando}
+                >
+                  {enviando ? "Creando cuenta..." : "Crear cuenta"}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  onClick={onVolverLogin}
+                >
+                  Ya tengo una cuenta — Iniciar sesión
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

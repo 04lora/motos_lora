@@ -1,5 +1,26 @@
 import { useState } from "react";
 
+function validarCampoLogin(campo, valor) {
+  if (campo === "correo") {
+    const limpio = valor.trim();
+    if (!limpio) return "El correo electrónico es obligatorio.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpio)) {
+      return "Ingresa un correo válido (ej: usuario@dominio.com).";
+    }
+    return "";
+  }
+
+  if (campo === "contrasena") {
+    if (!valor) return "La contraseña es obligatoria.";
+    if (valor.length < 6) {
+      return "La contraseña debe tener al menos 6 caracteres.";
+    }
+    return "";
+  }
+
+  return "";
+}
+
 export default function Login({
   onLoginExitoso,
   onAbrirRegistro,
@@ -8,23 +29,75 @@ export default function Login({
   const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
   const [recordarme, setRecordarme] = useState(false);
+  const [errores, setErrores] = useState({ correo: "", contrasena: "" });
+  const [tocados, setTocados] = useState({ correo: false, contrasena: false });
   const [cargando, setCargando] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  const manejarCambioCorreo = (e) => {
+    const valor = e.target.value;
+    setCorreo(valor);
+    setTocados((prev) => ({ ...prev, correo: true }));
+    setErrores((prev) => ({
+      ...prev,
+      correo: validarCampoLogin("correo", valor),
+    }));
+  };
+
+  const manejarCambioContrasena = (e) => {
+    const valor = e.target.value;
+    setContrasena(valor);
+    setTocados((prev) => ({ ...prev, contrasena: true }));
+    setErrores((prev) => ({
+      ...prev,
+      contrasena: validarCampoLogin("contrasena", valor),
+    }));
+  };
+
+  const marcarTocado = (campo) => {
+    setTocados((prev) => ({ ...prev, [campo]: true }));
+    const valorActual = campo === "correo" ? correo : contrasena;
+    setErrores((prev) => ({
+      ...prev,
+      [campo]: validarCampoLogin(campo, valorActual),
+    }));
+  };
+
+  const claseInput = (campo) => {
+    if (!tocados[campo]) return "form-control";
+    return errores[campo] ? "form-control is-invalid" : "form-control is-valid";
+  };
 
   const manejarLogin = async (e) => {
     e.preventDefault();
     setErrorMsg("");
+
+    const errCorreo = validarCampoLogin("correo", correo);
+    const errContrasena = validarCampoLogin("contrasena", contrasena);
+
+    setTocados({ correo: true, contrasena: true });
+    setErrores({ correo: errCorreo, contrasena: errContrasena });
+
+    if (errCorreo || errContrasena) {
+      setErrorMsg("Por favor corrige los campos marcados antes de ingresar.");
+      return;
+    }
+
     setCargando(true);
 
     try {
-      const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + "/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          correo: correo.trim(),
-          contrasena,
-        }),
-      });
+      const resp = await fetch(
+        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") +
+          "/auth/login",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            correo: correo.trim().toLowerCase(),
+            contrasena,
+          }),
+        }
+      );
 
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
@@ -60,12 +133,12 @@ export default function Login({
             </div>
 
             {errorMsg && (
-              <div className="alert alert-danger" role="alert">
+              <div className="alert alert-danger py-2" role="alert">
                 {errorMsg}
               </div>
             )}
 
-            <form onSubmit={manejarLogin}>
+            <form onSubmit={manejarLogin} noValidate>
               <div className="mb-3">
                 <label htmlFor="loginCorreo" className="form-label fw-semibold">
                   Correo electrónico
@@ -73,12 +146,15 @@ export default function Login({
                 <input
                   id="loginCorreo"
                   type="email"
-                  className="form-control"
+                  className={claseInput("correo")}
                   placeholder="Ingresa tu correo"
                   value={correo}
-                  onChange={(e) => setCorreo(e.target.value)}
-                  required
+                  onChange={manejarCambioCorreo}
+                  onBlur={() => marcarTocado("correo")}
                 />
+                {tocados.correo && errores.correo && (
+                  <div className="invalid-feedback">{errores.correo}</div>
+                )}
               </div>
 
               <div className="mb-3">
@@ -88,12 +164,15 @@ export default function Login({
                 <input
                   id="loginClave"
                   type="password"
-                  className="form-control"
+                  className={claseInput("contrasena")}
                   placeholder="Ingresa tu contraseña"
                   value={contrasena}
-                  onChange={(e) => setContrasena(e.target.value)}
-                  required
+                  onChange={manejarCambioContrasena}
+                  onBlur={() => marcarTocado("contrasena")}
                 />
+                {tocados.contrasena && errores.contrasena && (
+                  <div className="invalid-feedback">{errores.contrasena}</div>
+                )}
               </div>
 
               <div className="d-flex justify-content-between align-items-center mb-4">
@@ -105,7 +184,10 @@ export default function Login({
                     checked={recordarme}
                     onChange={(e) => setRecordarme(e.target.checked)}
                   />
-                  <label htmlFor="recordarmeCheck" className="form-check-label small">
+                  <label
+                    htmlFor="recordarmeCheck"
+                    className="form-check-label small"
+                  >
                     Recordarme
                   </label>
                 </div>
