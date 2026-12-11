@@ -108,9 +108,22 @@ function validarCampoNuevoUsuario(campo, valor) {
 
     case 'contrasena':
       if (!valor) return 'La contraseña es obligatoria.';
-      if (valor.length < 6) return 'Debe tener al menos 6 caracteres.';
+      if (/\s/.test(valor)) return 'No puede contener espacios en blanco.';
+      if (valor.length < 8) return 'Debe tener al menos 8 caracteres.';
       if (valor.length > LIMITES_USUARIO.contrasena) {
         return `Máximo ${LIMITES_USUARIO.contrasena} caracteres.`;
+      }
+      if (!/[A-Z]/.test(valor)) {
+        return 'Incluye al menos una letra mayúscula.';
+      }
+      if (!/[a-z]/.test(valor)) {
+        return 'Incluye al menos una letra minúscula.';
+      }
+      if (!/\d/.test(valor)) {
+        return 'Incluye al menos un número.';
+      }
+      if (!/[^A-Za-z0-9]/.test(valor)) {
+        return 'Incluye al menos un símbolo (ej: @, #, $, !, *).';
       }
       return '';
 
@@ -177,6 +190,55 @@ function ContadorCampo({ actual, maximo }) {
   );
 }
 
+function evaluarSeguridadContrasena(valor = '') {
+  const reglas = [
+    { id: 'len', texto: 'Mínimo 8 caracteres', cumple: valor.length >= 8 },
+    { id: 'may', texto: 'Una letra mayúscula (A-Z)', cumple: /[A-Z]/.test(valor) },
+    { id: 'min', texto: 'Una letra minúscula (a-z)', cumple: /[a-z]/.test(valor) },
+    { id: 'num', texto: 'Un número (0-9)', cumple: /\d/.test(valor) },
+    {
+      id: 'esp',
+      texto: 'Un símbolo (@, #, $, !, *)',
+      cumple: /[^A-Za-z0-9]/.test(valor),
+    },
+  ];
+
+  const puntaje = reglas.filter((r) => r.cumple).length;
+  const niveles = [
+    { etiqueta: 'Muy débil', color: 'bg-danger', textoColor: 'text-danger', ancho: '20%' },
+    { etiqueta: 'Débil', color: 'bg-danger', textoColor: 'text-danger', ancho: '40%' },
+    { etiqueta: 'Regular', color: 'bg-warning', textoColor: 'text-warning', ancho: '60%' },
+    { etiqueta: 'Buena', color: 'bg-info', textoColor: 'text-info', ancho: '80%' },
+    { etiqueta: 'Fuerte', color: 'bg-success', textoColor: 'text-success', ancho: '100%' },
+  ];
+
+  const nivel = puntaje === 0 ? niveles[0] : niveles[puntaje - 1];
+  return { reglas, puntaje, nivel };
+}
+
+function generarContrasenaSegura(longitud = 12) {
+  const mayus = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const minus = 'abcdefghijkmnopqrstuvwxyz';
+  const nums = '23456789';
+  const simbs = '@#$!%*?&._-';
+  const todos = mayus + minus + nums + simbs;
+
+  const obligatorios = [
+    mayus[Math.floor(Math.random() * mayus.length)],
+    minus[Math.floor(Math.random() * minus.length)],
+    nums[Math.floor(Math.random() * nums.length)],
+    simbs[Math.floor(Math.random() * simbs.length)],
+  ];
+
+  const restantes = Array.from({ length: longitud - obligatorios.length }, () =>
+    todos[Math.floor(Math.random() * todos.length)]
+  );
+
+  return [...obligatorios, ...restantes]
+    .sort(() => Math.random() - 0.5)
+    .join('');
+}
+
 export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
   const [seccion, setSeccion] = useState('ventas');
 
@@ -207,11 +269,11 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
   const [tocadosUsuario, setTocadosUsuario] = useState({});
   const [guardandoUsuario, setGuardandoUsuario] = useState(false);
   const [errorModalUsuario, setErrorModalUsuario] = useState('');
+  const [verContrasena, setVerContrasena] = useState(false);
 
   const [mensajeOk, setMensajeOk] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Bloquea el scroll de la página de fondo cuando hay un modal abierto
   useEffect(() => {
     const hayModalAbierto = mostrarModalMoto || mostrarModalUsuario;
     document.body.style.overflow = hayModalAbierto ? 'hidden' : '';
@@ -613,6 +675,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     setErroresUsuario({});
     setTocadosUsuario({});
     setErrorModalUsuario('');
+    setVerContrasena(false);
     setMostrarModalUsuario(true);
   };
 
@@ -620,6 +683,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     if (guardandoUsuario) return;
     setMostrarModalUsuario(false);
     setErrorModalUsuario('');
+    setVerContrasena(false);
   };
 
   const actualizarCampoModal = (campo, valor) => {
@@ -764,6 +828,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
       setNuevoUsuario(FORM_NUEVO_USUARIO);
       setTocadosUsuario({});
       setErroresUsuario({});
+      setVerContrasena(false);
       setMensajeOk(`Usuario "${nombreCompleto}" creado correctamente.`);
     } catch {
       setErrorModalUsuario('Error de conexión con el servidor.');
@@ -1733,24 +1798,105 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                     </div>
 
                     <div className="col-md-6">
-                      <label className="form-label fw-semibold">
-                        Contraseña
-                      </label>
-                      <input
-                        type="password"
-                        className={claseInputModal('contrasena')}
-                        value={nuevoUsuario.contrasena}
-                        maxLength={LIMITES_USUARIO.contrasena}
-                        onChange={(e) =>
-                          actualizarCampoModal('contrasena', e.target.value)
-                        }
-                        onBlur={() => marcarTocadoModal('contrasena')}
-                        placeholder="Mínimo 6 caracteres"
-                      />
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <label className="form-label fw-semibold mb-0">
+                          Contraseña
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn-link btn-sm text-danger text-decoration-none p-0 fw-semibold"
+                          onClick={() => {
+                            const sugerida = generarContrasenaSegura(12);
+                            actualizarCampoModal('contrasena', sugerida);
+                            setVerContrasena(true);
+                          }}
+                        >
+                          <i className="bi bi-magic me-1"></i>Generar segura
+                        </button>
+                      </div>
+
+                      <div className="input-group">
+                        <input
+                          type={verContrasena ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          className={claseInputModal('contrasena')}
+                          value={nuevoUsuario.contrasena}
+                          maxLength={LIMITES_USUARIO.contrasena}
+                          onChange={(e) =>
+                            actualizarCampoModal('contrasena', e.target.value)
+                          }
+                          onBlur={() => marcarTocadoModal('contrasena')}
+                          placeholder="Mín. 8 caracteres seguros"
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          onClick={() => setVerContrasena((prev) => !prev)}
+                          title={
+                            verContrasena
+                              ? 'Ocultar contraseña'
+                              : 'Ver contraseña'
+                          }
+                        >
+                          <i
+                            className={`bi ${
+                              verContrasena ? 'bi-eye-slash' : 'bi-eye'
+                            }`}
+                          ></i>
+                        </button>
+                      </div>
+
                       <ContadorCampo
                         actual={nuevoUsuario.contrasena}
                         maximo={LIMITES_USUARIO.contrasena}
                       />
+
+                      {nuevoUsuario.contrasena && (() => {
+                        const { reglas, nivel } = evaluarSeguridadContrasena(
+                          nuevoUsuario.contrasena
+                        );
+                        return (
+                          <div className="mt-2 p-2 rounded-3 bg-light border">
+                            <div className="d-flex justify-content-between small mb-1">
+                              <span className="text-muted">Seguridad:</span>
+                              <span className={`fw-bold ${nivel.textoColor}`}>
+                                {nivel.etiqueta}
+                              </span>
+                            </div>
+                            <div
+                              className="progress mb-2"
+                              style={{ height: '6px' }}
+                            >
+                              <div
+                                className={`progress-bar ${nivel.color}`}
+                                role="progressbar"
+                                style={{ width: nivel.ancho }}
+                              ></div>
+                            </div>
+                            <ul className="list-unstyled mb-0 small">
+                              {reglas.map((r) => (
+                                <li
+                                  key={r.id}
+                                  className={
+                                    r.cumple ? 'text-success' : 'text-muted'
+                                  }
+                                  style={{ fontSize: '0.78rem' }}
+                                >
+                                  <i
+                                    className={`bi ${
+                                      r.cumple
+                                        ? 'bi-check-circle-fill'
+                                        : 'bi-circle'
+                                    } me-1`}
+                                  ></i>
+                                  {r.texto}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })()}
+
                       {tocadosUsuario.contrasena &&
                         erroresUsuario.contrasena && (
                           <div className="invalid-feedback d-block">
