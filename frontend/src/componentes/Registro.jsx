@@ -1,5 +1,8 @@
 import { useState } from "react";
-import api from "./api";
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || "https://motos-lora.onrender.com"
+).replace(/\/+$/, "");
 
 const LIMITES = {
   nombres: 30,
@@ -34,71 +37,86 @@ function validarCampoIndividual(campo, valor, formActual) {
     case "nombres":
       if (!texto) return "Los nombres son obligatorios.";
       if (texto.length < 2) return "Mínimo 2 caracteres.";
-      if (texto.length > LIMITES.nombres)
+      if (texto.length > LIMITES.nombres) {
         return `Máximo ${LIMITES.nombres} caracteres.`;
-      if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto))
+      }
+      if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto)) {
         return "Solo se permiten letras y espacios.";
+      }
       return "";
 
     case "apellidos":
       if (!texto) return "Los apellidos son obligatorios.";
       if (texto.length < 2) return "Mínimo 2 caracteres.";
-      if (texto.length > LIMITES.apellidos)
+      if (texto.length > LIMITES.apellidos) {
         return `Máximo ${LIMITES.apellidos} caracteres.`;
-      if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto))
+      }
+      if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto)) {
         return "Solo se permiten letras y espacios.";
+      }
       return "";
 
     case "tipoDocumento":
       if (!texto) return "Selecciona un tipo de documento.";
-      if (String(texto).length > LIMITES.tipoDocumento)
+      if (String(texto).length > LIMITES.tipoDocumento) {
         return `Máximo ${LIMITES.tipoDocumento} caracteres.`;
+      }
       return "";
 
     case "numeroDocumento":
       if (!texto) return "El documento es obligatorio.";
-      if (texto.length > LIMITES.numeroDocumento)
+      if (texto.length > LIMITES.numeroDocumento) {
         return `Máximo ${LIMITES.numeroDocumento} caracteres.`;
-      if (!/^\d{6,12}$/.test(texto))
+      }
+      if (!/^\d{6,12}$/.test(texto)) {
         return "Debe contener entre 6 y 12 números.";
+      }
       return "";
 
     case "telefono":
       if (!texto) return "El teléfono es obligatorio.";
-      if (texto.length > LIMITES.telefono)
+      if (texto.length > LIMITES.telefono) {
         return `Máximo ${LIMITES.telefono} caracteres.`;
-      if (!/^\d{7,15}$/.test(texto))
+      }
+      if (!/^\d{7,15}$/.test(texto)) {
         return "Debe contener entre 7 y 15 números.";
+      }
       return "";
 
     case "ciudad":
       if (!texto) return "La ciudad es obligatoria.";
       if (texto.length < 2) return "Ingresa una ciudad válida.";
-      if (texto.length > LIMITES.ciudad)
+      if (texto.length > LIMITES.ciudad) {
         return `Máximo ${LIMITES.ciudad} caracteres.`;
+      }
       return "";
 
     case "correo":
       if (!texto) return "El correo es obligatorio.";
-      if (texto.length > LIMITES.correo)
+      if (texto.length > LIMITES.correo) {
         return `Máximo ${LIMITES.correo} caracteres.`;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto))
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto)) {
         return "Formato de correo inválido (ej: usuario@dominio.com).";
+      }
       return "";
 
     case "contrasena":
       if (!valor) return "La contraseña es obligatoria.";
       if (valor.length < 6) return "Debe tener al menos 6 caracteres.";
-      if (valor.length > LIMITES.contrasena)
+      if (valor.length > LIMITES.contrasena) {
         return `Máximo ${LIMITES.contrasena} caracteres.`;
+      }
       return "";
 
     case "confirmarClave":
       if (!valor) return "Confirma tu contraseña.";
-      if (valor.length > LIMITES.confirmarClave)
+      if (valor.length > LIMITES.confirmarClave) {
         return `Máximo ${LIMITES.confirmarClave} caracteres.`;
-      if (valor !== formActual.contrasena)
+      }
+      if (valor !== formActual.contrasena) {
         return "Las contraseñas no coinciden.";
+      }
       return "";
 
     case "aceptaTerminos":
@@ -211,31 +229,44 @@ export default function Registro({ onRegistroExitoso, onVolverLogin, setVista })
         .trim()
         .slice(0, 150);
 
-      const payload = {
-        correo: form.correo.trim().toLowerCase().slice(0, LIMITES.correo),
-        contrasena: form.contrasena.slice(0, LIMITES.contrasena),
-        confirmarClave: form.confirmarClave.slice(0, LIMITES.confirmarClave),
-        password: form.contrasena.slice(0, LIMITES.contrasena),
-        nombres: nombresLimpios,
-        apellidos: apellidosLimpios,
-        nombre: nombreCompleto,
-        tipoDocumento: form.tipoDocumento.slice(0, LIMITES.tipoDocumento),
-        tipo_documento: form.tipoDocumento.slice(0, LIMITES.tipoDocumento),
-        numeroDocumento: form.numeroDocumento
-          .trim()
-          .slice(0, LIMITES.numeroDocumento),
-        numero_documento: form.numeroDocumento
-          .trim()
-          .slice(0, LIMITES.numeroDocumento),
-        telefono: form.telefono.trim().slice(0, LIMITES.telefono),
-        ciudad: form.ciudad.trim().slice(0, LIMITES.ciudad),
-        aceptaTerminos: form.aceptaTerminos,
-        aceptaDatos: form.aceptaDatos,
-        rol: "Cliente",
-      };
+      const resp = await fetch(`${API_URL}/auth/registro`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          correo: form.correo.trim().toLowerCase().slice(0, LIMITES.correo),
+          contrasena: form.contrasena.slice(0, LIMITES.contrasena),
+          confirmarClave: form.confirmarClave.slice(0, LIMITES.confirmarClave),
+          password: form.contrasena.slice(0, LIMITES.contrasena),
+          nombres: nombresLimpios,
+          apellidos: apellidosLimpios,
+          nombre: nombreCompleto,
+          tipoDocumento: form.tipoDocumento.slice(0, LIMITES.tipoDocumento),
+          tipo_documento: form.tipoDocumento.slice(0, LIMITES.tipoDocumento),
+          numeroDocumento: form.numeroDocumento
+            .trim()
+            .slice(0, LIMITES.numeroDocumento),
+          numero_documento: form.numeroDocumento
+            .trim()
+            .slice(0, LIMITES.numeroDocumento),
+          telefono: form.telefono.trim().slice(0, LIMITES.telefono),
+          ciudad: form.ciudad.trim().slice(0, LIMITES.ciudad),
+          aceptaTerminos: form.aceptaTerminos,
+          aceptaDatos: form.aceptaDatos,
+          rol: "cliente",
+        }),
+      });
 
-      const res = await api.post("/auth/registro", payload);
-      const data = res.data || {};
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setErrorServidor(
+          typeof data.detail === "string"
+            ? data.detail
+            : Array.isArray(data.detail)
+              ? data.detail.map((d) => d.msg).join(", ")
+              : "No se pudo completar el registro."
+        );
+        return;
+      }
 
       setForm(FORM_REGISTRO_VACIO);
       setTocados({});
@@ -246,17 +277,8 @@ export default function Registro({ onRegistroExitoso, onVolverLogin, setVista })
       } else {
         irALogin();
       }
-    } catch (err) {
-      const detalle = err?.response?.data?.detail;
-      if (!err?.response) {
-        setErrorServidor("Error de conexión con el servidor.");
-      } else if (typeof detalle === "string") {
-        setErrorServidor(detalle);
-      } else if (Array.isArray(detalle)) {
-        setErrorServidor(detalle.map((d) => d.msg).join(", "));
-      } else {
-        setErrorServidor("No se pudo completar el registro.");
-      }
+    } catch {
+      setErrorServidor("Error de conexión con el servidor.");
     } finally {
       setEnviando(false);
     }
@@ -268,10 +290,10 @@ export default function Registro({ onRegistroExitoso, onVolverLogin, setVista })
         <div className="col-md-8 col-lg-7">
           <div className="card shadow border rounded-4 p-4 bg-white text-dark">
             <div className="text-center mb-4">
-              <i className="bi bi-person-plus-fill fs-1 text-primary"></i>
+              <i className="bi bi-person-plus-fill fs-1 text-danger"></i>
               <h3 className="fw-bold mt-2">Crear una cuenta nueva</h3>
               <p className="text-muted small mb-0">
-                Regístrate en Celulares Nene para comprar y gestionar tus pedidos
+                Regístrate para comprar y gestionar tus pedidos
               </p>
             </div>
 
@@ -346,10 +368,6 @@ export default function Registro({ onRegistroExitoso, onVolverLogin, setVista })
                     <option value="CE">Cédula de Extranjería (CE)</option>
                     <option value="PAS">Pasaporte</option>
                   </select>
-                  <ContadorCaracteres
-                    actual={form.tipoDocumento}
-                    maximo={LIMITES.tipoDocumento}
-                  />
                 </div>
 
                 <div className="col-md-6">
@@ -566,7 +584,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin, setVista })
               <div className="d-grid gap-2 mt-4">
                 <button
                   type="submit"
-                  className="btn btn-primary fw-semibold"
+                  className="btn btn-danger fw-semibold"
                   disabled={enviando}
                 >
                   {enviando ? "Creando cuenta..." : "Crear cuenta"}

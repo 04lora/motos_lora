@@ -1,5 +1,8 @@
 import { useState } from "react";
-import api from "./api";
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || "https://motos-lora.onrender.com"
+).replace(/\/+$/, "");
 
 const MAX_CORREO = 40;
 const MAX_CONTRASENA = 50;
@@ -38,7 +41,7 @@ function ContadorCampo({ actual, maximo }) {
   return (
     <div className="d-flex justify-content-end mt-1">
       <small
-        className={alLimite ? "text-primary fw-semibold" : "text-muted"}
+        className={alLimite ? "text-danger fw-semibold" : "text-muted"}
         style={{ fontSize: "0.75rem" }}
       >
         {longitud}/{maximo}
@@ -130,18 +133,31 @@ export default function Login({
 
     try {
       const correoLimpio = correoAcotado.trim().toLowerCase();
-      const res = await api.post("/auth/login", {
-        correo: correoLimpio,
-        contrasena: contrasenaAcotada,
-        password: contrasenaAcotada,
+      const resp = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          correo: correoLimpio,
+          contrasena: contrasenaAcotada,
+          password: contrasenaAcotada,
+        }),
       });
 
-      const data = res.data || {};
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setErrorMsg(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Revisa el correo y la contraseña ingresados."
+        );
+        return;
+      }
+
       const token = data.access_token || data.token;
       const datosUsuario = data.usuario || {
         correo: correoLimpio,
         nombre: data.nombre || "Usuario",
-        rol: data.rol || "Cliente",
+        rol: data.rol || "cliente",
       };
 
       if (token) {
@@ -152,15 +168,8 @@ export default function Login({
       if (typeof onLoginExitoso === "function") {
         onLoginExitoso(datosUsuario, recordarme);
       }
-    } catch (err) {
-      const detalle = err?.response?.data?.detail;
-      if (!err?.response) {
-        setErrorMsg("Error de conexión con el servidor.");
-      } else if (typeof detalle === "string") {
-        setErrorMsg(detalle);
-      } else {
-        setErrorMsg("Revisa el correo y la contraseña ingresados.");
-      }
+    } catch {
+      setErrorMsg("Error de conexión con el servidor.");
     } finally {
       setCargando(false);
     }
@@ -172,10 +181,10 @@ export default function Login({
         <div className="col-md-6 col-lg-5">
           <div className="card shadow border rounded-4 p-4 bg-white text-dark">
             <div className="text-center mb-4">
-              <i className="bi bi-person-circle fs-1 text-primary"></i>
+              <i className="bi bi-person-circle fs-1 text-danger"></i>
               <h3 className="fw-bold mt-2">Iniciar Sesión</h3>
               <p className="text-muted small mb-0">
-                Accede a tu cuenta de Celulares Nene
+                Accede a tu cuenta
               </p>
             </div>
 
@@ -248,7 +257,7 @@ export default function Login({
                 {typeof onAbrirRecuperar === "function" && (
                   <button
                     type="button"
-                    className="btn btn-link p-0 small text-decoration-none fw-semibold text-primary"
+                    className="btn btn-link p-0 small text-decoration-none fw-semibold text-danger"
                     onClick={onAbrirRecuperar}
                   >
                     ¿Olvidaste tu contraseña?
@@ -259,7 +268,7 @@ export default function Login({
               <div className="d-grid gap-2">
                 <button
                   type="submit"
-                  className="btn btn-primary fw-semibold"
+                  className="btn btn-danger fw-semibold"
                   disabled={cargando}
                 >
                   {cargando ? "Ingresando..." : "Ingresar"}
