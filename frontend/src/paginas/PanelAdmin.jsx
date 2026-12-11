@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 
 const API_URL = (
   import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com'
@@ -211,57 +211,70 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
   const [mensajeOk, setMensajeOk] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const cargarTodo = useCallback(async () => {
-    setCargandoPedidos(true);
-    setCargandoMotos(true);
-    setCargandoUsuarios(true);
-
-    try {
-      const respPedidos = await fetch(`${API_URL}/pedidos/empleado`);
-      if (respPedidos.ok) {
-        const dataPedidos = await respPedidos.json();
-        setPedidos(Array.isArray(dataPedidos) ? dataPedidos : []);
-      }
-    } catch {
-      setErrorMsg('No se pudieron cargar los pedidos desde el servidor.');
-    } finally {
-      setCargandoPedidos(false);
-    }
-
-    try {
-      let respMotos = await fetch(`${API_URL}/motos/`);
-      if (respMotos.status === 404) {
-        respMotos = await fetch(`${API_URL}/productos/`);
-      }
-      if (respMotos.ok) {
-        const dataMotos = await respMotos.json();
-        setMotos(Array.isArray(dataMotos) ? dataMotos : []);
-      }
-    } catch {
-      setMotos([]);
-    } finally {
-      setCargandoMotos(false);
-    }
-
-    try {
-      let respUsuarios = await fetch(`${API_URL}/admin/usuarios`);
-      if (respUsuarios.status === 404) {
-        respUsuarios = await fetch(`${API_URL}/usuarios/`);
-      }
-      if (respUsuarios.ok) {
-        const dataUsuarios = await respUsuarios.json();
-        setUsuarios(Array.isArray(dataUsuarios) ? dataUsuarios : []);
-      }
-    } catch {
-      setUsuarios([]);
-    } finally {
-      setCargandoUsuarios(false);
-    }
-  }, []);
+  // Bloquea el scroll de la página de fondo cuando hay un modal abierto
+  useEffect(() => {
+    const hayModalAbierto = mostrarModalMoto || mostrarModalUsuario;
+    document.body.style.overflow = hayModalAbierto ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [mostrarModalMoto, mostrarModalUsuario]);
 
   useEffect(() => {
+    let activo = true;
+
+    const cargarTodo = async () => {
+      try {
+        const respPedidos = await fetch(`${API_URL}/pedidos/empleado`);
+        if (respPedidos.ok && activo) {
+          const dataPedidos = await respPedidos.json();
+          setPedidos(Array.isArray(dataPedidos) ? dataPedidos : []);
+        }
+      } catch {
+        if (activo) {
+          setErrorMsg('No se pudieron cargar los pedidos desde el servidor.');
+        }
+      } finally {
+        if (activo) setCargandoPedidos(false);
+      }
+
+      try {
+        let respMotos = await fetch(`${API_URL}/motos/`);
+        if (respMotos.status === 404) {
+          respMotos = await fetch(`${API_URL}/productos/`);
+        }
+        if (respMotos.ok && activo) {
+          const dataMotos = await respMotos.json();
+          setMotos(Array.isArray(dataMotos) ? dataMotos : []);
+        }
+      } catch {
+        if (activo) setMotos([]);
+      } finally {
+        if (activo) setCargandoMotos(false);
+      }
+
+      try {
+        let respUsuarios = await fetch(`${API_URL}/admin/usuarios`);
+        if (respUsuarios.status === 404) {
+          respUsuarios = await fetch(`${API_URL}/usuarios/`);
+        }
+        if (respUsuarios.ok && activo) {
+          const dataUsuarios = await respUsuarios.json();
+          setUsuarios(Array.isArray(dataUsuarios) ? dataUsuarios : []);
+        }
+      } catch {
+        if (activo) setUsuarios([]);
+      } finally {
+        if (activo) setCargandoUsuarios(false);
+      }
+    };
+
     cargarTodo();
-  }, [cargarTodo]);
+
+    return () => {
+      activo = false;
+    };
+  }, []);
 
   const formatearPrecio = (valor) =>
     Number(valor || 0).toLocaleString('es-CO');
@@ -769,7 +782,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
             maxWidth: '260px',
             position: 'sticky',
             top: 0,
-            height: '100vh',
+            minHeight: '100vh',
             overflowY: 'auto',
           }}
         >
@@ -1328,7 +1341,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
           aria-modal="true"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
         >
-          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+          <div className="modal-dialog modal-lg modal-dialog-scrollable">
             <div className="modal-content rounded-4 border-0 shadow">
               <div className="modal-header bg-dark text-white px-4 py-3">
                 <h5 className="modal-title fw-bold">
@@ -1343,8 +1356,12 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                 ></button>
               </div>
 
-              <form onSubmit={manejarGuardarMoto} noValidate>
-                <div className="modal-body p-4">
+              <form
+                onSubmit={manejarGuardarMoto}
+                noValidate
+                className="d-flex flex-column overflow-hidden"
+              >
+                <div className="modal-body p-4" style={{ overflowY: 'auto' }}>
                   {errorModalMoto && (
                     <div className="alert alert-danger py-2" role="alert">
                       {errorModalMoto}
@@ -1510,7 +1527,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
           aria-modal="true"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
         >
-          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+          <div className="modal-dialog modal-lg modal-dialog-scrollable">
             <div className="modal-content rounded-4 border-0 shadow">
               <div className="modal-header bg-dark text-white px-4 py-3">
                 <h5 className="modal-title fw-bold">
@@ -1525,8 +1542,12 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                 ></button>
               </div>
 
-              <form onSubmit={manejarCrearUsuario} noValidate>
-                <div className="modal-body p-4">
+              <form
+                onSubmit={manejarCrearUsuario}
+                noValidate
+                className="d-flex flex-column overflow-hidden"
+              >
+                <div className="modal-body p-4" style={{ overflowY: 'auto' }}>
                   {errorModalUsuario && (
                     <div className="alert alert-danger py-2" role="alert">
                       {errorModalUsuario}
