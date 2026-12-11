@@ -1,23 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
-const API_URL =
-  import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com';
-
-const PERMISOS_POR_ROL = {
-  admin: [
-    'Ver y analizar ventas e ingresos',
-    'Ver y cambiar estado de todos los pedidos',
-    'Gestionar usuarios, roles y permisos',
-  ],
-  empleado: [
-    'Consultar pedidos y actualizar estados',
-    'Ver solicitudes de servicios',
-  ],
-  cliente: [
-    'Explorar catálogo, carrito y realizar pedidos',
-    'Ver el estado de sus propios pedidos',
-  ],
-};
+const API_URL = (
+  import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com'
+).replace(/\/+$/, '');
 
 const LIMITES_USUARIO = {
   nombres: 30,
@@ -27,6 +12,12 @@ const LIMITES_USUARIO = {
   ciudad: 30,
   correo: 40,
   contrasena: 50,
+};
+
+const LIMITES_MOTO = {
+  nombre: 60,
+  marca: 35,
+  imagen: 120,
 };
 
 const FORM_NUEVO_USUARIO = {
@@ -40,6 +31,15 @@ const FORM_NUEVO_USUARIO = {
   contrasena: '',
   rol: 'cliente',
   activo: true,
+};
+
+const FORM_MOTO_VACIO = {
+  nombre: '',
+  marca: '',
+  precio: '',
+  stock: '1',
+  estado: 'Disponible',
+  imagen: '',
 };
 
 function validarCampoNuevoUsuario(campo, valor) {
@@ -119,7 +119,48 @@ function validarCampoNuevoUsuario(campo, valor) {
   }
 }
 
-function ContadorCampoModal({ actual, maximo }) {
+function validarCampoMoto(campo, valor) {
+  const texto = typeof valor === 'string' ? valor.trim() : valor;
+
+  switch (campo) {
+    case 'nombre':
+      if (!texto) return 'El nombre de la moto es obligatorio.';
+      if (texto.length < 2) return 'Mínimo 2 caracteres.';
+      if (texto.length > LIMITES_MOTO.nombre) {
+        return `Máximo ${LIMITES_MOTO.nombre} caracteres.`;
+      }
+      return '';
+
+    case 'marca':
+      if (!texto) return 'La marca es obligatoria.';
+      if (texto.length < 2) return 'Mínimo 2 caracteres.';
+      if (texto.length > LIMITES_MOTO.marca) {
+        return `Máximo ${LIMITES_MOTO.marca} caracteres.`;
+      }
+      return '';
+
+    case 'precio': {
+      const num = Number(valor);
+      if (valor === '' || Number.isNaN(num) || num <= 0) {
+        return 'Ingresa un precio mayor a 0.';
+      }
+      return '';
+    }
+
+    case 'stock': {
+      const stockNum = Number(valor);
+      if (valor === '' || Number.isNaN(stockNum) || stockNum < 0) {
+        return 'El stock no puede ser negativo.';
+      }
+      return '';
+    }
+
+    default:
+      return '';
+  }
+}
+
+function ContadorCampo({ actual, maximo }) {
   if (!maximo) return null;
   const longitud = String(actual || '').length;
   const alLimite = longitud >= maximo;
@@ -144,8 +185,21 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
   const [busquedaPedido, setBusquedaPedido] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('Todos');
 
+  const [motos, setMotos] = useState([]);
+  const [cargandoMotos, setCargandoMotos] = useState(true);
+  const [busquedaMoto, setBusquedaMoto] = useState('');
+  const [mostrarModalMoto, setMostrarModalMoto] = useState(false);
+  const [motoEditandoId, setMotoEditandoId] = useState(null);
+  const [formMoto, setFormMoto] = useState(FORM_MOTO_VACIO);
+  const [erroresMoto, setErroresMoto] = useState({});
+  const [tocadosMoto, setTocadosMoto] = useState({});
+  const [guardandoMoto, setGuardandoMoto] = useState(false);
+  const [errorModalMoto, setErrorModalMoto] = useState('');
+
   const [usuarios, setUsuarios] = useState([]);
   const [cargandoUsuarios, setCargandoUsuarios] = useState(true);
+  const [busquedaUsuario, setBusquedaUsuario] = useState('');
+  const [filtroRol, setFiltroRol] = useState('Todos');
 
   const [mostrarModalUsuario, setMostrarModalUsuario] = useState(false);
   const [nuevoUsuario, setNuevoUsuario] = useState(FORM_NUEVO_USUARIO);
@@ -157,38 +211,57 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
   const [mensajeOk, setMensajeOk] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  useEffect(() => {
-    const cargarDatos = async () => {
-      setCargandoPedidos(true);
-      setCargandoUsuarios(true);
+  const cargarTodo = useCallback(async () => {
+    setCargandoPedidos(true);
+    setCargandoMotos(true);
+    setCargandoUsuarios(true);
 
-      try {
-        const respPedidos = await fetch(`${API_URL}/pedidos/empleado`);
-        if (respPedidos.ok) {
-          const dataPedidos = await respPedidos.json();
-          setPedidos(Array.isArray(dataPedidos) ? dataPedidos : []);
-        }
-      } catch {
-        setErrorMsg('No se pudieron cargar los pedidos desde el servidor.');
-      } finally {
-        setCargandoPedidos(false);
+    try {
+      const respPedidos = await fetch(`${API_URL}/pedidos/empleado`);
+      if (respPedidos.ok) {
+        const dataPedidos = await respPedidos.json();
+        setPedidos(Array.isArray(dataPedidos) ? dataPedidos : []);
       }
+    } catch {
+      setErrorMsg('No se pudieron cargar los pedidos desde el servidor.');
+    } finally {
+      setCargandoPedidos(false);
+    }
 
-      try {
-        const respUsuarios = await fetch(`${API_URL}/admin/usuarios`);
-        if (respUsuarios.ok) {
-          const dataUsuarios = await respUsuarios.json();
-          setUsuarios(Array.isArray(dataUsuarios) ? dataUsuarios : []);
-        }
-      } catch {
-        setUsuarios([]);
-      } finally {
-        setCargandoUsuarios(false);
+    try {
+      let respMotos = await fetch(`${API_URL}/motos/`);
+      if (respMotos.status === 404) {
+        respMotos = await fetch(`${API_URL}/productos/`);
       }
-    };
+      if (respMotos.ok) {
+        const dataMotos = await respMotos.json();
+        setMotos(Array.isArray(dataMotos) ? dataMotos : []);
+      }
+    } catch {
+      setMotos([]);
+    } finally {
+      setCargandoMotos(false);
+    }
 
-    cargarDatos();
+    try {
+      let respUsuarios = await fetch(`${API_URL}/admin/usuarios`);
+      if (respUsuarios.status === 404) {
+        respUsuarios = await fetch(`${API_URL}/usuarios/`);
+      }
+      if (respUsuarios.ok) {
+        const dataUsuarios = await respUsuarios.json();
+        setUsuarios(Array.isArray(dataUsuarios) ? dataUsuarios : []);
+      }
+    } catch {
+      setUsuarios([]);
+    } finally {
+      setCargandoUsuarios(false);
+    }
   }, []);
+
+  useEffect(() => {
+    cargarTodo();
+  }, [cargarTodo]);
 
   const formatearPrecio = (valor) =>
     Number(valor || 0).toLocaleString('es-CO');
@@ -221,16 +294,43 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     const texto = busquedaPedido.trim().toLowerCase();
     const coincideTexto =
       !texto ||
-      String(p.pedido_id).toLowerCase().includes(texto) ||
+      String(p.pedido_id ?? p.id ?? '').toLowerCase().includes(texto) ||
       (p.cliente_nombre || '').toLowerCase().includes(texto) ||
       (p.cliente_email || '').toLowerCase().includes(texto) ||
-      (p.moto_nombre || '').toLowerCase().includes(texto);
+      (p.moto_nombre || p.producto_nombre || '').toLowerCase().includes(texto);
 
     const coincideEstado =
       filtroEstado === 'Todos' ||
       (p.estado || 'Pendiente').toLowerCase() === filtroEstado.toLowerCase();
 
     return coincideTexto && coincideEstado;
+  });
+
+  const motosFiltradas = motos.filter((m) => {
+    const texto = busquedaMoto.trim().toLowerCase();
+    if (!texto) return true;
+    return (
+      (m.nombre || '').toLowerCase().includes(texto) ||
+      (m.marca || '').toLowerCase().includes(texto) ||
+      (m.estado || '').toLowerCase().includes(texto)
+    );
+  });
+
+  const usuariosFiltrados = usuarios.filter((u) => {
+    const texto = busquedaUsuario.trim().toLowerCase();
+    const rolActual = (u.rol || 'cliente').toLowerCase();
+    const coincideRol =
+      filtroRol === 'Todos' || rolActual === filtroRol.toLowerCase();
+    const coincideTexto =
+      !texto ||
+      (u.nombre || '').toLowerCase().includes(texto) ||
+      (u.correo || u.email || '').toLowerCase().includes(texto) ||
+      (u.numeroDocumento || u.numero_documento || '')
+        .toLowerCase()
+        .includes(texto) ||
+      rolActual.includes(texto);
+
+    return coincideRol && coincideTexto;
   });
 
   const cambiarEstadoPedido = async (pedidoId, nuevoEstado) => {
@@ -248,7 +348,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
       }
       setPedidos((prev) =>
         prev.map((p) =>
-          p.pedido_id === pedidoId ? { ...p, estado: nuevoEstado } : p
+          (p.pedido_id ?? p.id) === pedidoId ? { ...p, estado: nuevoEstado } : p
         )
       );
       setMensajeOk(`Pedido #${pedidoId} actualizado a ${nuevoEstado}.`);
@@ -257,6 +357,174 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
     }
   };
 
+  /* --- ADMINISTRACIÓN DE MOTOS --- */
+  const abrirModalNuevaMoto = () => {
+    setMotoEditandoId(null);
+    setFormMoto(FORM_MOTO_VACIO);
+    setErroresMoto({});
+    setTocadosMoto({});
+    setErrorModalMoto('');
+    setMostrarModalMoto(true);
+  };
+
+  const abrirModalEditarMoto = (moto) => {
+    const id = moto.id ?? moto.moto_id;
+    setMotoEditandoId(id);
+    setFormMoto({
+      nombre: moto.nombre || '',
+      marca: moto.marca || '',
+      precio: moto.precio !== undefined ? String(moto.precio) : '',
+      stock: moto.stock !== undefined ? String(moto.stock) : '1',
+      estado: moto.estado || 'Disponible',
+      imagen: moto.imagen || '',
+    });
+    setErroresMoto({});
+    setTocadosMoto({});
+    setErrorModalMoto('');
+    setMostrarModalMoto(true);
+  };
+
+  const cerrarModalMoto = () => {
+    if (guardandoMoto) return;
+    setMostrarModalMoto(false);
+    setErrorModalMoto('');
+  };
+
+  const actualizarCampoMoto = (campo, valor) => {
+    const limite = LIMITES_MOTO[campo];
+    const valorAcotado =
+      typeof valor === 'string' && limite ? valor.slice(0, limite) : valor;
+
+    setFormMoto((prev) => ({ ...prev, [campo]: valorAcotado }));
+    setTocadosMoto((prev) => ({ ...prev, [campo]: true }));
+
+    const msgError = validarCampoMoto(campo, valorAcotado);
+    setErroresMoto((prev) => ({ ...prev, [campo]: msgError }));
+    if (errorModalMoto) setErrorModalMoto('');
+  };
+
+  const marcarTocadoMoto = (campo) => {
+    setTocadosMoto((prev) => ({ ...prev, [campo]: true }));
+    const msgError = validarCampoMoto(campo, formMoto[campo]);
+    setErroresMoto((prev) => ({ ...prev, [campo]: msgError }));
+  };
+
+  const claseInputMoto = (campo) => {
+    if (!tocadosMoto[campo]) return 'form-control';
+    return erroresMoto[campo]
+      ? 'form-control is-invalid'
+      : 'form-control is-valid';
+  };
+
+  const manejarGuardarMoto = async (e) => {
+    e.preventDefault();
+    setErrorModalMoto('');
+    setMensajeOk('');
+
+    const camposValidar = ['nombre', 'marca', 'precio', 'stock'];
+    const nuevosTocados = {};
+    const nuevosErrores = {};
+    let hayErrores = false;
+
+    camposValidar.forEach((campo) => {
+      nuevosTocados[campo] = true;
+      const err = validarCampoMoto(campo, formMoto[campo]);
+      nuevosErrores[campo] = err;
+      if (err) hayErrores = true;
+    });
+
+    setTocadosMoto((prev) => ({ ...prev, ...nuevosTocados }));
+    setErroresMoto(nuevosErrores);
+
+    if (hayErrores) {
+      setErrorModalMoto('Por favor corrige los campos marcados en rojo.');
+      return;
+    }
+
+    const payload = {
+      nombre: formMoto.nombre.trim().slice(0, LIMITES_MOTO.nombre),
+      marca: formMoto.marca.trim().slice(0, LIMITES_MOTO.marca),
+      precio: Number(formMoto.precio),
+      stock: Number(formMoto.stock),
+      estado: formMoto.estado,
+      imagen: formMoto.imagen.trim().slice(0, LIMITES_MOTO.imagen),
+    };
+
+    setGuardandoMoto(true);
+    try {
+      const esEdicion = motoEditandoId !== null && motoEditandoId !== undefined;
+      const url = esEdicion
+        ? `${API_URL}/motos/${motoEditandoId}`
+        : `${API_URL}/motos/`;
+      const metodo = esEdicion ? 'PUT' : 'POST';
+
+      const resp = await fetch(url, {
+        method: metodo,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setErrorModalMoto(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'No se pudo guardar la motocicleta.'
+        );
+        return;
+      }
+
+      const motoGuardada = data.moto || data;
+      if (esEdicion) {
+        setMotos((prev) =>
+          prev.map((m) =>
+            (m.id ?? m.moto_id) === motoEditandoId
+              ? { ...m, ...payload, ...motoGuardada }
+              : m
+          )
+        );
+        setMensajeOk(`Motocicleta "${payload.nombre}" actualizada.`);
+      } else {
+        setMotos((prev) => [
+          {
+            id: motoGuardada.id ?? motoGuardada.moto_id ?? Date.now(),
+            ...payload,
+            ...motoGuardada,
+          },
+          ...prev,
+        ]);
+        setMensajeOk(`Motocicleta "${payload.nombre}" agregada.`);
+      }
+
+      setMostrarModalMoto(false);
+    } catch {
+      setErrorModalMoto('Error de conexión con el servidor.');
+    } finally {
+      setGuardandoMoto(false);
+    }
+  };
+
+  const eliminarMoto = async (moto) => {
+    const id = moto.id ?? moto.moto_id;
+    setMensajeOk('');
+    setErrorMsg('');
+
+    try {
+      const resp = await fetch(`${API_URL}/motos/${id}`, {
+        method: 'DELETE',
+      });
+      if (!resp.ok) {
+        setErrorMsg('No se pudo eliminar la motocicleta.');
+        return;
+      }
+      setMotos((prev) => prev.filter((m) => (m.id ?? m.moto_id) !== id));
+      setMensajeOk(`Motocicleta "${moto.nombre || `#${id}`}" eliminada.`);
+    } catch {
+      setErrorMsg('Error de conexión al eliminar la motocicleta.');
+    }
+  };
+
+  /* --- ADMINISTRACIÓN DE USUARIOS --- */
   const cambiarRolUsuario = async (usuarioId, nuevoRol) => {
     setMensajeOk('');
     setErrorMsg('');
@@ -303,6 +571,27 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
       setMensajeOk('Estado de acceso del usuario actualizado.');
     } catch {
       setErrorMsg('Error de conexión al actualizar el usuario.');
+    }
+  };
+
+  const eliminarUsuario = async (usr) => {
+    const id = usr.id ?? usr.usuario_id;
+    setMensajeOk('');
+    setErrorMsg('');
+    try {
+      const resp = await fetch(`${API_URL}/admin/usuarios/${id}`, {
+        method: 'DELETE',
+      });
+      if (!resp.ok) {
+        setErrorMsg('No se pudo eliminar el usuario.');
+        return;
+      }
+      setUsuarios((prev) =>
+        prev.filter((u) => (u.id ?? u.usuario_id) !== id)
+      );
+      setMensajeOk(`Usuario "${usr.nombre || usr.correo}" eliminado.`);
+    } catch {
+      setErrorMsg('Error de conexión al eliminar el usuario.');
     }
   };
 
@@ -450,6 +739,8 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
           id: creado.id ?? creado.usuario_id ?? Date.now(),
           nombre: creado.nombre || nombreCompleto,
           correo: creado.correo || payload.correo,
+          telefono: creado.telefono || payload.telefono,
+          ciudad: creado.ciudad || payload.ciudad,
           rol: creado.rol || payload.rol,
           activo: creado.activo !== undefined ? creado.activo : payload.activo,
         },
@@ -475,7 +766,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
           className="d-flex flex-column flex-shrink-0 p-3 bg-dark text-white shadow"
           style={{
             width: '100%',
-            maxWidth: '250px',
+            maxWidth: '260px',
             position: 'sticky',
             top: 0,
             height: '100vh',
@@ -518,12 +809,24 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
             <li className="nav-item">
               <button
                 type="button"
-                onClick={() => setSeccion('permisos')}
+                onClick={() => setSeccion('motos')}
                 className={`nav-link text-white w-100 text-start ${
-                  seccion === 'permisos' ? 'active bg-danger' : ''
+                  seccion === 'motos' ? 'active bg-danger' : ''
                 }`}
               >
-                <i className="bi bi-people-gear me-2"></i> Gestión de Permisos
+                <i className="bi bi-bicycle me-2"></i> Administración de Motos
+              </button>
+            </li>
+            <li className="nav-item">
+              <button
+                type="button"
+                onClick={() => setSeccion('usuarios')}
+                className={`nav-link text-white w-100 text-start ${
+                  seccion === 'usuarios' ? 'active bg-danger' : ''
+                }`}
+              >
+                <i className="bi bi-people-gear me-2"></i> Administración de
+                Usuarios
               </button>
             </li>
             <li className="nav-item">
@@ -628,19 +931,22 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                             </td>
                           </tr>
                         ) : ventasValidas.length > 0 ? (
-                          ventasValidas.map((p) => (
-                            <tr key={p.pedido_id}>
-                              <td className="fw-bold">#{p.pedido_id}</td>
-                              <td>{p.cliente_nombre || p.cliente_email}</td>
-                              <td>{p.moto_nombre}</td>
-                              <td className="text-muted small">
-                                {formatearFecha(p.fecha)}
-                              </td>
-                              <td className="fw-bold text-success">
-                                ${formatearPrecio(p.total)}
-                              </td>
-                            </tr>
-                          ))
+                          ventasValidas.map((p) => {
+                            const pid = p.pedido_id ?? p.id;
+                            return (
+                              <tr key={pid}>
+                                <td className="fw-bold">#{pid}</td>
+                                <td>{p.cliente_nombre || p.cliente_email}</td>
+                                <td>{p.moto_nombre || p.producto_nombre}</td>
+                                <td className="text-muted small">
+                                  {formatearFecha(p.fecha)}
+                                </td>
+                                <td className="fw-bold text-success">
+                                  ${formatearPrecio(p.total)}
+                                </td>
+                              </tr>
+                            );
+                          })
                         ) : (
                           <tr>
                             <td colSpan="5" className="text-center py-4">
@@ -710,44 +1016,44 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                             </td>
                           </tr>
                         ) : pedidosFiltrados.length > 0 ? (
-                          pedidosFiltrados.map((p) => (
-                            <tr key={p.pedido_id}>
-                              <td className="fw-bold">#{p.pedido_id}</td>
-                              <td>
-                                <div className="fw-semibold">
-                                  {p.cliente_nombre || 'Cliente'}
-                                </div>
-                                <div className="text-muted small">
-                                  {p.cliente_email || '-'}
-                                </div>
-                              </td>
-                              <td>{p.moto_nombre}</td>
-                              <td className="text-muted small">
-                                {formatearFecha(p.fecha)}
-                              </td>
-                              <td className="fw-bold text-success">
-                                ${formatearPrecio(p.total)}
-                              </td>
-                              <td>
-                                <select
-                                  className="form-select form-select-sm"
-                                  style={{ width: '135px' }}
-                                  value={p.estado || 'Pendiente'}
-                                  onChange={(e) =>
-                                    cambiarEstadoPedido(
-                                      p.pedido_id,
-                                      e.target.value
-                                    )
-                                  }
-                                >
-                                  <option value="Pendiente">Pendiente</option>
-                                  <option value="Aprobado">Aprobado</option>
-                                  <option value="Entregado">Entregado</option>
-                                  <option value="Cancelado">Cancelado</option>
-                                </select>
-                              </td>
-                            </tr>
-                          ))
+                          pedidosFiltrados.map((p) => {
+                            const pid = p.pedido_id ?? p.id;
+                            return (
+                              <tr key={pid}>
+                                <td className="fw-bold">#{pid}</td>
+                                <td>
+                                  <div className="fw-semibold">
+                                    {p.cliente_nombre || 'Cliente'}
+                                  </div>
+                                  <div className="text-muted small">
+                                    {p.cliente_email || '-'}
+                                  </div>
+                                </td>
+                                <td>{p.moto_nombre || p.producto_nombre}</td>
+                                <td className="text-muted small">
+                                  {formatearFecha(p.fecha)}
+                                </td>
+                                <td className="fw-bold text-success">
+                                  ${formatearPrecio(p.total)}
+                                </td>
+                                <td>
+                                  <select
+                                    className="form-select form-select-sm"
+                                    style={{ width: '135px' }}
+                                    value={p.estado || 'Pendiente'}
+                                    onChange={(e) =>
+                                      cambiarEstadoPedido(pid, e.target.value)
+                                    }
+                                  >
+                                    <option value="Pendiente">Pendiente</option>
+                                    <option value="Aprobado">Aprobado</option>
+                                    <option value="Entregado">Entregado</option>
+                                    <option value="Cancelado">Cancelado</option>
+                                  </select>
+                                </td>
+                              </tr>
+                            );
+                          })
                         ) : (
                           <tr>
                             <td colSpan="6" className="text-center py-4">
@@ -762,13 +1068,123 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
               </>
             )}
 
-            {/* GESTIÓN DE PERMISOS */}
-            {seccion === 'permisos' && (
+            {/* ADMINISTRACIÓN DE MOTOS */}
+            {seccion === 'motos' && (
               <>
                 <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
                   <h2 className="fw-bold mb-0">
-                    <i className="bi bi-people-gear text-danger"></i> Gestión de
-                    Permisos
+                    <i className="bi bi-bicycle text-danger"></i> Administración
+                    de Motos
+                  </h2>
+                  <button
+                    type="button"
+                    className="btn btn-danger fw-semibold"
+                    onClick={abrirModalNuevaMoto}
+                  >
+                    <i className="bi bi-plus-circle-fill me-2"></i>
+                    Agregar moto
+                  </button>
+                </div>
+
+                <div className="card border-0 shadow-sm rounded-4 p-3 mb-3">
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder="Buscar moto por nombre, marca o estado..."
+                    value={busquedaMoto}
+                    onChange={(e) => setBusquedaMoto(e.target.value)}
+                  />
+                </div>
+
+                <div className="card border-0 shadow-sm rounded-4 overflow-hidden">
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0">
+                      <thead className="table-dark">
+                        <tr>
+                          <th>ID</th>
+                          <th>Modelo</th>
+                          <th>Marca</th>
+                          <th>Precio</th>
+                          <th>Stock</th>
+                          <th>Estado</th>
+                          <th>Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cargandoMotos ? (
+                          <tr>
+                            <td colSpan="7" className="text-center py-4">
+                              Cargando motocicletas...
+                            </td>
+                          </tr>
+                        ) : motosFiltradas.length > 0 ? (
+                          motosFiltradas.map((m) => {
+                            const mid = m.id ?? m.moto_id;
+                            return (
+                              <tr key={mid}>
+                                <td className="fw-bold">#{mid}</td>
+                                <td className="fw-semibold">
+                                  {m.nombre || 'Sin nombre'}
+                                </td>
+                                <td>{m.marca || '-'}</td>
+                                <td className="fw-bold text-success">
+                                  ${formatearPrecio(m.precio)}
+                                </td>
+                                <td>{m.stock ?? 0}</td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      Number(m.stock ?? 0) > 0 &&
+                                      (m.estado || 'Disponible') !== 'Agotado'
+                                        ? 'bg-success'
+                                        : 'bg-secondary'
+                                    }`}
+                                  >
+                                    {m.estado || 'Disponible'}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div className="d-flex gap-2">
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline-dark"
+                                      onClick={() => abrirModalEditarMoto(m)}
+                                    >
+                                      Editar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline-danger"
+                                      onClick={() => eliminarMoto(m)}
+                                    >
+                                      Eliminar
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        ) : (
+                          <tr>
+                            <td colSpan="7" className="text-center py-4">
+                              No hay motocicletas registradas.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* ADMINISTRACIÓN DE USUARIOS */}
+            {seccion === 'usuarios' && (
+              <>
+                <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                  <h2 className="fw-bold mb-0">
+                    <i className="bi bi-people-gear text-danger"></i>{' '}
+                    Administración de Usuarios
                   </h2>
                   <button
                     type="button"
@@ -780,23 +1196,30 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                   </button>
                 </div>
 
-                <div className="row g-3 mb-4">
-                  {Object.entries(PERMISOS_POR_ROL).map(([rol, permisos]) => (
-                    <div className="col-md-4" key={rol}>
-                      <div className="card border-0 shadow-sm rounded-4 p-3 h-100">
-                        <h6 className="fw-bold text-uppercase text-danger">
-                          {rol}
-                        </h6>
-                        <ul className="small mb-0 ps-3">
-                          {permisos.map((item) => (
-                            <li key={item} className="mb-1">
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                <div className="card border-0 shadow-sm rounded-4 p-3 mb-3">
+                  <div className="row g-2">
+                    <div className="col-md-8">
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        placeholder="Buscar por nombre, correo, documento o rol..."
+                        value={busquedaUsuario}
+                        onChange={(e) => setBusquedaUsuario(e.target.value)}
+                      />
                     </div>
-                  ))}
+                    <div className="col-md-4">
+                      <select
+                        className="form-select form-select-sm"
+                        value={filtroRol}
+                        onChange={(e) => setFiltroRol(e.target.value)}
+                      >
+                        <option value="Todos">Todos los roles</option>
+                        <option value="admin">admin</option>
+                        <option value="empleado">empleado</option>
+                        <option value="cliente">cliente</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="card border-0 shadow-sm rounded-4 overflow-hidden">
@@ -806,20 +1229,21 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         <tr>
                           <th>Usuario</th>
                           <th>Correo</th>
-                          <th>Rol / Permisos</th>
+                          <th>Teléfono / Ciudad</th>
+                          <th>Rol</th>
                           <th>Estado</th>
-                          <th>Acción</th>
+                          <th>Acciones</th>
                         </tr>
                       </thead>
                       <tbody>
                         {cargandoUsuarios ? (
                           <tr>
-                            <td colSpan="5" className="text-center py-4">
+                            <td colSpan="6" className="text-center py-4">
                               Cargando usuarios...
                             </td>
                           </tr>
-                        ) : usuarios.length > 0 ? (
-                          usuarios.map((u) => {
+                        ) : usuariosFiltrados.length > 0 ? (
+                          usuariosFiltrados.map((u) => {
                             const id = u.id ?? u.usuario_id;
                             const activo = u.activo !== false;
                             return (
@@ -828,10 +1252,14 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                                   {u.nombre || 'Usuario'}
                                 </td>
                                 <td>{u.correo || u.email || '-'}</td>
+                                <td className="small text-muted">
+                                  {u.telefono || '-'}
+                                  {u.ciudad ? ` · ${u.ciudad}` : ''}
+                                </td>
                                 <td>
                                   <select
                                     className="form-select form-select-sm"
-                                    style={{ width: '140px' }}
+                                    style={{ width: '135px' }}
                                     value={u.rol || 'cliente'}
                                     onChange={(e) =>
                                       cambiarRolUsuario(id, e.target.value)
@@ -852,22 +1280,31 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                                   </span>
                                 </td>
                                 <td>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-dark"
-                                    onClick={() =>
-                                      cambiarEstadoUsuario(id, activo)
-                                    }
-                                  >
-                                    {activo ? 'Bloquear' : 'Activar'}
-                                  </button>
+                                  <div className="d-flex gap-2">
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline-dark"
+                                      onClick={() =>
+                                        cambiarEstadoUsuario(id, activo)
+                                      }
+                                    >
+                                      {activo ? 'Bloquear' : 'Activar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline-danger"
+                                      onClick={() => eliminarUsuario(u)}
+                                    >
+                                      Eliminar
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             );
                           })
                         ) : (
                           <tr>
-                            <td colSpan="5" className="text-center py-4">
+                            <td colSpan="6" className="text-center py-4">
                               No hay usuarios disponibles.
                             </td>
                           </tr>
@@ -881,6 +1318,188 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
           </div>
         </main>
       </div>
+
+      {/* MODAL AGREGAR / EDITAR MOTO */}
+      {mostrarModalMoto && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          aria-modal="true"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
+        >
+          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div className="modal-content rounded-4 border-0 shadow">
+              <div className="modal-header bg-dark text-white px-4 py-3">
+                <h5 className="modal-title fw-bold">
+                  <i className="bi bi-bicycle text-danger me-2"></i>
+                  {motoEditandoId ? 'Editar motocicleta' : 'Agregar motocicleta'}
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  aria-label="Cerrar"
+                  onClick={cerrarModalMoto}
+                ></button>
+              </div>
+
+              <form onSubmit={manejarGuardarMoto} noValidate>
+                <div className="modal-body p-4">
+                  {errorModalMoto && (
+                    <div className="alert alert-danger py-2" role="alert">
+                      {errorModalMoto}
+                    </div>
+                  )}
+
+                  <div className="row g-3">
+                    <div className="col-md-6">
+                      <label className="form-label fw-semibold">Modelo</label>
+                      <input
+                        type="text"
+                        className={claseInputMoto('nombre')}
+                        value={formMoto.nombre}
+                        maxLength={LIMITES_MOTO.nombre}
+                        onChange={(e) =>
+                          actualizarCampoMoto('nombre', e.target.value)
+                        }
+                        onBlur={() => marcarTocadoMoto('nombre')}
+                        placeholder="Ej: Dominar 400"
+                      />
+                      <ContadorCampo
+                        actual={formMoto.nombre}
+                        maximo={LIMITES_MOTO.nombre}
+                      />
+                      {tocadosMoto.nombre && erroresMoto.nombre && (
+                        <div className="invalid-feedback d-block">
+                          {erroresMoto.nombre}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-md-6">
+                      <label className="form-label fw-semibold">Marca</label>
+                      <input
+                        type="text"
+                        className={claseInputMoto('marca')}
+                        value={formMoto.marca}
+                        maxLength={LIMITES_MOTO.marca}
+                        onChange={(e) =>
+                          actualizarCampoMoto('marca', e.target.value)
+                        }
+                        onBlur={() => marcarTocadoMoto('marca')}
+                        placeholder="Ej: Bajaj"
+                      />
+                      <ContadorCampo
+                        actual={formMoto.marca}
+                        maximo={LIMITES_MOTO.marca}
+                      />
+                      {tocadosMoto.marca && erroresMoto.marca && (
+                        <div className="invalid-feedback d-block">
+                          {erroresMoto.marca}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-md-4">
+                      <label className="form-label fw-semibold">
+                        Precio (COP)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        className={claseInputMoto('precio')}
+                        value={formMoto.precio}
+                        onChange={(e) =>
+                          actualizarCampoMoto('precio', e.target.value)
+                        }
+                        onBlur={() => marcarTocadoMoto('precio')}
+                        placeholder="Ej: 18500000"
+                      />
+                      {tocadosMoto.precio && erroresMoto.precio && (
+                        <div className="invalid-feedback d-block">
+                          {erroresMoto.precio}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-md-4">
+                      <label className="form-label fw-semibold">Stock</label>
+                      <input
+                        type="number"
+                        min="0"
+                        className={claseInputMoto('stock')}
+                        value={formMoto.stock}
+                        onChange={(e) =>
+                          actualizarCampoMoto('stock', e.target.value)
+                        }
+                        onBlur={() => marcarTocadoMoto('stock')}
+                        placeholder="Ej: 5"
+                      />
+                      {tocadosMoto.stock && erroresMoto.stock && (
+                        <div className="invalid-feedback d-block">
+                          {erroresMoto.stock}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="col-md-4">
+                      <label className="form-label fw-semibold">Estado</label>
+                      <select
+                        className="form-select"
+                        value={formMoto.estado}
+                        onChange={(e) =>
+                          actualizarCampoMoto('estado', e.target.value)
+                        }
+                      >
+                        <option value="Disponible">Disponible</option>
+                        <option value="Agotado">Agotado</option>
+                      </select>
+                    </div>
+
+                    <div className="col-12">
+                      <label className="form-label fw-semibold">
+                        URL o archivo de imagen
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control"
+                        value={formMoto.imagen}
+                        maxLength={LIMITES_MOTO.imagen}
+                        onChange={(e) =>
+                          actualizarCampoMoto('imagen', e.target.value)
+                        }
+                        placeholder="Ej: moto1.png o https://..."
+                      />
+                      <ContadorCampo
+                        actual={formMoto.imagen}
+                        maximo={LIMITES_MOTO.imagen}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="modal-footer px-4 py-3">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={cerrarModalMoto}
+                    disabled={guardandoMoto}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-danger fw-semibold"
+                    disabled={guardandoMoto}
+                  >
+                    {guardandoMoto ? 'Guardando...' : 'Guardar motocicleta'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL AGREGAR USUARIO */}
       {mostrarModalUsuario && (
@@ -928,7 +1547,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         onBlur={() => marcarTocadoModal('nombres')}
                         placeholder="Nombres del usuario"
                       />
-                      <ContadorCampoModal
+                      <ContadorCampo
                         actual={nuevoUsuario.nombres}
                         maximo={LIMITES_USUARIO.nombres}
                       />
@@ -952,7 +1571,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         onBlur={() => marcarTocadoModal('apellidos')}
                         placeholder="Apellidos del usuario"
                       />
-                      <ContadorCampoModal
+                      <ContadorCampo
                         actual={nuevoUsuario.apellidos}
                         maximo={LIMITES_USUARIO.apellidos}
                       />
@@ -1001,7 +1620,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         onBlur={() => marcarTocadoModal('numeroDocumento')}
                         placeholder="Ej: 1020304050"
                       />
-                      <ContadorCampoModal
+                      <ContadorCampo
                         actual={nuevoUsuario.numeroDocumento}
                         maximo={LIMITES_USUARIO.numeroDocumento}
                       />
@@ -1030,7 +1649,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         onBlur={() => marcarTocadoModal('telefono')}
                         placeholder="Ej: 3001234567"
                       />
-                      <ContadorCampoModal
+                      <ContadorCampo
                         actual={nuevoUsuario.telefono}
                         maximo={LIMITES_USUARIO.telefono}
                       />
@@ -1055,7 +1674,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         onBlur={() => marcarTocadoModal('ciudad')}
                         placeholder="Medellín"
                       />
-                      <ContadorCampoModal
+                      <ContadorCampo
                         actual={nuevoUsuario.ciudad}
                         maximo={LIMITES_USUARIO.ciudad}
                       />
@@ -1081,7 +1700,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         onBlur={() => marcarTocadoModal('correo')}
                         placeholder="correo@ejemplo.com"
                       />
-                      <ContadorCampoModal
+                      <ContadorCampo
                         actual={nuevoUsuario.correo}
                         maximo={LIMITES_USUARIO.correo}
                       />
@@ -1107,7 +1726,7 @@ export default function PanelAdmin({ usuario, setVista, cerrarSesion }) {
                         onBlur={() => marcarTocadoModal('contrasena')}
                         placeholder="Mínimo 6 caracteres"
                       />
-                      <ContadorCampoModal
+                      <ContadorCampo
                         actual={nuevoUsuario.contrasena}
                         maximo={LIMITES_USUARIO.contrasena}
                       />
