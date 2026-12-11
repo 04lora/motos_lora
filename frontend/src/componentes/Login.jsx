@@ -1,4 +1,5 @@
 import { useState } from "react";
+import api from "./api";
 
 const MAX_CORREO = 40;
 const MAX_CONTRASENA = 50;
@@ -30,10 +31,27 @@ function validarCampoLogin(campo, valor) {
   return "";
 }
 
+function ContadorCampo({ actual, maximo }) {
+  const longitud = String(actual || "").length;
+  const alLimite = longitud >= maximo;
+
+  return (
+    <div className="d-flex justify-content-end mt-1">
+      <small
+        className={alLimite ? "text-primary fw-semibold" : "text-muted"}
+        style={{ fontSize: "0.75rem" }}
+      >
+        {longitud}/{maximo}
+      </small>
+    </div>
+  );
+}
+
 export default function Login({
   onLoginExitoso,
   onAbrirRegistro,
   onAbrirRecuperar,
+  setVista,
 }) {
   const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
@@ -51,6 +69,7 @@ export default function Login({
       ...prev,
       correo: validarCampoLogin("correo", valor),
     }));
+    if (errorMsg) setErrorMsg("");
   };
 
   const manejarCambioContrasena = (e) => {
@@ -61,6 +80,7 @@ export default function Login({
       ...prev,
       contrasena: validarCampoLogin("contrasena", valor),
     }));
+    if (errorMsg) setErrorMsg("");
   };
 
   const marcarTocado = (campo) => {
@@ -77,12 +97,26 @@ export default function Login({
     return errores[campo] ? "form-control is-invalid" : "form-control is-valid";
   };
 
+  const irARegistro = () => {
+    if (typeof onAbrirRegistro === "function") {
+      onAbrirRegistro();
+      return;
+    }
+    if (typeof setVista === "function") {
+      setVista("registro");
+      window.scrollTo(0, 0);
+    }
+  };
+
   const manejarLogin = async (e) => {
     e.preventDefault();
     setErrorMsg("");
 
-    const errCorreo = validarCampoLogin("correo", correo);
-    const errContrasena = validarCampoLogin("contrasena", contrasena);
+    const correoAcotado = correo.slice(0, MAX_CORREO);
+    const contrasenaAcotada = contrasena.slice(0, MAX_CONTRASENA);
+
+    const errCorreo = validarCampoLogin("correo", correoAcotado);
+    const errContrasena = validarCampoLogin("contrasena", contrasenaAcotada);
 
     setTocados({ correo: true, contrasena: true });
     setErrores({ correo: errCorreo, contrasena: errContrasena });
@@ -95,34 +129,38 @@ export default function Login({
     setCargando(true);
 
     try {
-      const resp = await fetch(
-        (import.meta.env.VITE_API_URL || "https://motos-lora.onrender.com") +
-          "/auth/login",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            correo: correo.trim().toLowerCase(),
-            contrasena,
-          }),
-        }
-      );
+      const correoLimpio = correoAcotado.trim().toLowerCase();
+      const res = await api.post("/auth/login", {
+        correo: correoLimpio,
+        contrasena: contrasenaAcotada,
+        password: contrasenaAcotada,
+      });
 
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setErrorMsg(
-          typeof data.detail === "string"
-            ? data.detail
-            : "Revisa el correo y la contraseña ingresados."
-        );
-        return;
+      const data = res.data || {};
+      const token = data.access_token || data.token;
+      const datosUsuario = data.usuario || {
+        correo: correoLimpio,
+        nombre: data.nombre || "Usuario",
+        rol: data.rol || "Cliente",
+      };
+
+      if (token) {
+        localStorage.setItem("token", token);
       }
+      localStorage.setItem("usuario", JSON.stringify(datosUsuario));
 
       if (typeof onLoginExitoso === "function") {
-        onLoginExitoso(data, recordarme);
+        onLoginExitoso(datosUsuario, recordarme);
       }
-    } catch {
-      setErrorMsg("Error de conexión con el servidor.");
+    } catch (err) {
+      const detalle = err?.response?.data?.detail;
+      if (!err?.response) {
+        setErrorMsg("Error de conexión con el servidor.");
+      } else if (typeof detalle === "string") {
+        setErrorMsg(detalle);
+      } else {
+        setErrorMsg("Revisa el correo y la contraseña ingresados.");
+      }
     } finally {
       setCargando(false);
     }
@@ -134,10 +172,10 @@ export default function Login({
         <div className="col-md-6 col-lg-5">
           <div className="card shadow border rounded-4 p-4 bg-white text-dark">
             <div className="text-center mb-4">
-              <i className="bi bi-person-circle fs-1 text-danger"></i>
+              <i className="bi bi-person-circle fs-1 text-primary"></i>
               <h3 className="fw-bold mt-2">Iniciar Sesión</h3>
               <p className="text-muted small mb-0">
-                Accede a tu cuenta de Motos Lora
+                Accede a tu cuenta de Celulares Nene
               </p>
             </div>
 
@@ -162,8 +200,9 @@ export default function Login({
                   onChange={manejarCambioCorreo}
                   onBlur={() => marcarTocado("correo")}
                 />
+                <ContadorCampo actual={correo} maximo={MAX_CORREO} />
                 {tocados.correo && errores.correo && (
-                  <div className="invalid-feedback">{errores.correo}</div>
+                  <div className="invalid-feedback d-block">{errores.correo}</div>
                 )}
               </div>
 
@@ -181,8 +220,11 @@ export default function Login({
                   onChange={manejarCambioContrasena}
                   onBlur={() => marcarTocado("contrasena")}
                 />
+                <ContadorCampo actual={contrasena} maximo={MAX_CONTRASENA} />
                 {tocados.contrasena && errores.contrasena && (
-                  <div className="invalid-feedback">{errores.contrasena}</div>
+                  <div className="invalid-feedback d-block">
+                    {errores.contrasena}
+                  </div>
                 )}
               </div>
 
@@ -203,19 +245,21 @@ export default function Login({
                   </label>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn btn-link p-0 small text-decoration-none fw-semibold text-danger"
-                  onClick={onAbrirRecuperar}
-                >
-                  ¿Olvidaste tu contraseña?
-                </button>
+                {typeof onAbrirRecuperar === "function" && (
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 small text-decoration-none fw-semibold text-primary"
+                    onClick={onAbrirRecuperar}
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                )}
               </div>
 
               <div className="d-grid gap-2">
                 <button
                   type="submit"
-                  className="btn btn-danger fw-semibold"
+                  className="btn btn-primary fw-semibold"
                   disabled={cargando}
                 >
                   {cargando ? "Ingresando..." : "Ingresar"}
@@ -224,7 +268,7 @@ export default function Login({
                 <button
                   type="button"
                   className="btn btn-outline-secondary btn-sm"
-                  onClick={onAbrirRegistro}
+                  onClick={irARegistro}
                 >
                   Crear una cuenta nueva
                 </button>

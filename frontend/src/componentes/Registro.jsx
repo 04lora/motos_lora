@@ -1,8 +1,10 @@
 import { useState } from "react";
+import api from "./api";
 
 const LIMITES = {
   nombres: 30,
   apellidos: 30,
+  tipoDocumento: 10,
   numeroDocumento: 12,
   telefono: 15,
   ciudad: 30,
@@ -47,14 +49,24 @@ function validarCampoIndividual(campo, valor, formActual) {
         return "Solo se permiten letras y espacios.";
       return "";
 
+    case "tipoDocumento":
+      if (!texto) return "Selecciona un tipo de documento.";
+      if (String(texto).length > LIMITES.tipoDocumento)
+        return `Máximo ${LIMITES.tipoDocumento} caracteres.`;
+      return "";
+
     case "numeroDocumento":
       if (!texto) return "El documento es obligatorio.";
+      if (texto.length > LIMITES.numeroDocumento)
+        return `Máximo ${LIMITES.numeroDocumento} caracteres.`;
       if (!/^\d{6,12}$/.test(texto))
         return "Debe contener entre 6 y 12 números.";
       return "";
 
     case "telefono":
       if (!texto) return "El teléfono es obligatorio.";
+      if (texto.length > LIMITES.telefono)
+        return `Máximo ${LIMITES.telefono} caracteres.`;
       if (!/^\d{7,15}$/.test(texto))
         return "Debe contener entre 7 y 15 números.";
       return "";
@@ -83,6 +95,8 @@ function validarCampoIndividual(campo, valor, formActual) {
 
     case "confirmarClave":
       if (!valor) return "Confirma tu contraseña.";
+      if (valor.length > LIMITES.confirmarClave)
+        return `Máximo ${LIMITES.confirmarClave} caracteres.`;
       if (valor !== formActual.contrasena)
         return "Las contraseñas no coinciden.";
       return "";
@@ -98,12 +112,40 @@ function validarCampoIndividual(campo, valor, formActual) {
   }
 }
 
-export default function Registro({ onRegistroExitoso, onVolverLogin }) {
+function ContadorCaracteres({ actual, maximo }) {
+  if (!maximo) return null;
+  const longitud = String(actual || "").length;
+  const cercaDelLimite = longitud >= maximo;
+
+  return (
+    <div className="d-flex justify-content-end mt-1">
+      <small
+        className={cercaDelLimite ? "text-danger fw-semibold" : "text-muted"}
+        style={{ fontSize: "0.75rem" }}
+      >
+        {longitud}/{maximo}
+      </small>
+    </div>
+  );
+}
+
+export default function Registro({ onRegistroExitoso, onVolverLogin, setVista }) {
   const [form, setForm] = useState(FORM_REGISTRO_VACIO);
   const [errores, setErrores] = useState({});
   const [tocados, setTocados] = useState({});
   const [enviando, setEnviando] = useState(false);
   const [errorServidor, setErrorServidor] = useState("");
+
+  const irALogin = () => {
+    if (typeof onVolverLogin === "function") {
+      onVolverLogin();
+      return;
+    }
+    if (typeof setVista === "function") {
+      setVista("login");
+      window.scrollTo(0, 0);
+    }
+  };
 
   const actualizarCampo = (campo, valor) => {
     const limite = LIMITES[campo];
@@ -163,47 +205,37 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
 
     setEnviando(true);
     try {
-      const nombresLimpios = form.nombres.trim();
-      const apellidosLimpios = form.apellidos.trim();
+      const nombresLimpios = form.nombres.trim().slice(0, LIMITES.nombres);
+      const apellidosLimpios = form.apellidos.trim().slice(0, LIMITES.apellidos);
       const nombreCompleto = `${nombresLimpios} ${apellidosLimpios}`
         .trim()
         .slice(0, 150);
 
-      const resp = await fetch(
-        (import.meta.env.VITE_API_URL || "https://motos-lora.onrender.com") +
-          "/auth/registro",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            correo: form.correo.trim().toLowerCase(),
-            contrasena: form.contrasena,
-            confirmarClave: form.confirmarClave,
-            nombres: nombresLimpios,
-            apellidos: apellidosLimpios,
-            nombre: nombreCompleto,
-            tipoDocumento: form.tipoDocumento,
-            numeroDocumento: form.numeroDocumento.trim(),
-            telefono: form.telefono.trim(),
-            ciudad: form.ciudad.trim(),
-            aceptaTerminos: form.aceptaTerminos,
-            aceptaDatos: form.aceptaDatos,
-            rol: "cliente",
-          }),
-        }
-      );
+      const payload = {
+        correo: form.correo.trim().toLowerCase().slice(0, LIMITES.correo),
+        contrasena: form.contrasena.slice(0, LIMITES.contrasena),
+        confirmarClave: form.confirmarClave.slice(0, LIMITES.confirmarClave),
+        password: form.contrasena.slice(0, LIMITES.contrasena),
+        nombres: nombresLimpios,
+        apellidos: apellidosLimpios,
+        nombre: nombreCompleto,
+        tipoDocumento: form.tipoDocumento.slice(0, LIMITES.tipoDocumento),
+        tipo_documento: form.tipoDocumento.slice(0, LIMITES.tipoDocumento),
+        numeroDocumento: form.numeroDocumento
+          .trim()
+          .slice(0, LIMITES.numeroDocumento),
+        numero_documento: form.numeroDocumento
+          .trim()
+          .slice(0, LIMITES.numeroDocumento),
+        telefono: form.telefono.trim().slice(0, LIMITES.telefono),
+        ciudad: form.ciudad.trim().slice(0, LIMITES.ciudad),
+        aceptaTerminos: form.aceptaTerminos,
+        aceptaDatos: form.aceptaDatos,
+        rol: "Cliente",
+      };
 
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setErrorServidor(
-          typeof data.detail === "string"
-            ? data.detail
-            : Array.isArray(data.detail)
-              ? data.detail.map((d) => d.msg).join(", ")
-              : "No se pudo completar el registro."
-        );
-        return;
-      }
+      const res = await api.post("/auth/registro", payload);
+      const data = res.data || {};
 
       setForm(FORM_REGISTRO_VACIO);
       setTocados({});
@@ -211,11 +243,20 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
 
       if (typeof onRegistroExitoso === "function") {
         onRegistroExitoso(data);
-      } else if (typeof onVolverLogin === "function") {
-        onVolverLogin();
+      } else {
+        irALogin();
       }
-    } catch {
-      setErrorServidor("Error de conexión con el servidor.");
+    } catch (err) {
+      const detalle = err?.response?.data?.detail;
+      if (!err?.response) {
+        setErrorServidor("Error de conexión con el servidor.");
+      } else if (typeof detalle === "string") {
+        setErrorServidor(detalle);
+      } else if (Array.isArray(detalle)) {
+        setErrorServidor(detalle.map((d) => d.msg).join(", "));
+      } else {
+        setErrorServidor("No se pudo completar el registro.");
+      }
     } finally {
       setEnviando(false);
     }
@@ -227,10 +268,10 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
         <div className="col-md-8 col-lg-7">
           <div className="card shadow border rounded-4 p-4 bg-white text-dark">
             <div className="text-center mb-4">
-              <i className="bi bi-person-plus-fill fs-1 text-danger"></i>
+              <i className="bi bi-person-plus-fill fs-1 text-primary"></i>
               <h3 className="fw-bold mt-2">Crear una cuenta nueva</h3>
               <p className="text-muted small mb-0">
-                Regístrate en Motos Lora para comprar y gestionar tus pedidos
+                Regístrate en Celulares Nene para comprar y gestionar tus pedidos
               </p>
             </div>
 
@@ -253,8 +294,14 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     onBlur={() => marcarTocado("nombres")}
                     placeholder="Tus nombres"
                   />
+                  <ContadorCaracteres
+                    actual={form.nombres}
+                    maximo={LIMITES.nombres}
+                  />
                   {tocados.nombres && errores.nombres && (
-                    <div className="invalid-feedback">{errores.nombres}</div>
+                    <div className="invalid-feedback d-block">
+                      {errores.nombres}
+                    </div>
                   )}
                 </div>
 
@@ -271,8 +318,14 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     onBlur={() => marcarTocado("apellidos")}
                     placeholder="Tus apellidos"
                   />
+                  <ContadorCaracteres
+                    actual={form.apellidos}
+                    maximo={LIMITES.apellidos}
+                  />
                   {tocados.apellidos && errores.apellidos && (
-                    <div className="invalid-feedback">{errores.apellidos}</div>
+                    <div className="invalid-feedback d-block">
+                      {errores.apellidos}
+                    </div>
                   )}
                 </div>
 
@@ -286,12 +339,17 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     onChange={(e) =>
                       actualizarCampo("tipoDocumento", e.target.value)
                     }
+                    onBlur={() => marcarTocado("tipoDocumento")}
                   >
                     <option value="CC">Cédula de Ciudadanía (CC)</option>
                     <option value="TI">Tarjeta de Identidad (TI)</option>
                     <option value="CE">Cédula de Extranjería (CE)</option>
                     <option value="PAS">Pasaporte</option>
                   </select>
+                  <ContadorCaracteres
+                    actual={form.tipoDocumento}
+                    maximo={LIMITES.tipoDocumento}
+                  />
                 </div>
 
                 <div className="col-md-6">
@@ -313,8 +371,12 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     placeholder="Ej: 1020304050"
                     maxLength={LIMITES.numeroDocumento}
                   />
+                  <ContadorCaracteres
+                    actual={form.numeroDocumento}
+                    maximo={LIMITES.numeroDocumento}
+                  />
                   {tocados.numeroDocumento && errores.numeroDocumento && (
-                    <div className="invalid-feedback">
+                    <div className="invalid-feedback d-block">
                       {errores.numeroDocumento}
                     </div>
                   )}
@@ -337,8 +399,14 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     placeholder="Ej: 3001234567"
                     maxLength={LIMITES.telefono}
                   />
+                  <ContadorCaracteres
+                    actual={form.telefono}
+                    maximo={LIMITES.telefono}
+                  />
                   {tocados.telefono && errores.telefono && (
-                    <div className="invalid-feedback">{errores.telefono}</div>
+                    <div className="invalid-feedback d-block">
+                      {errores.telefono}
+                    </div>
                   )}
                 </div>
 
@@ -353,8 +421,14 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     onBlur={() => marcarTocado("ciudad")}
                     placeholder="Medellín"
                   />
+                  <ContadorCaracteres
+                    actual={form.ciudad}
+                    maximo={LIMITES.ciudad}
+                  />
                   {tocados.ciudad && errores.ciudad && (
-                    <div className="invalid-feedback">{errores.ciudad}</div>
+                    <div className="invalid-feedback d-block">
+                      {errores.ciudad}
+                    </div>
                   )}
                 </div>
 
@@ -371,8 +445,14 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     onBlur={() => marcarTocado("correo")}
                     placeholder="correo@ejemplo.com"
                   />
+                  <ContadorCaracteres
+                    actual={form.correo}
+                    maximo={LIMITES.correo}
+                  />
                   {tocados.correo && errores.correo && (
-                    <div className="invalid-feedback">{errores.correo}</div>
+                    <div className="invalid-feedback d-block">
+                      {errores.correo}
+                    </div>
                   )}
                 </div>
 
@@ -389,8 +469,12 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     onBlur={() => marcarTocado("contrasena")}
                     placeholder="Mínimo 6 caracteres"
                   />
+                  <ContadorCaracteres
+                    actual={form.contrasena}
+                    maximo={LIMITES.contrasena}
+                  />
                   {tocados.contrasena && errores.contrasena && (
-                    <div className="invalid-feedback">
+                    <div className="invalid-feedback d-block">
                       {errores.contrasena}
                     </div>
                   )}
@@ -411,8 +495,12 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     onBlur={() => marcarTocado("confirmarClave")}
                     placeholder="Repite la contraseña"
                   />
+                  <ContadorCaracteres
+                    actual={form.confirmarClave}
+                    maximo={LIMITES.confirmarClave}
+                  />
                   {tocados.confirmarClave && errores.confirmarClave && (
-                    <div className="invalid-feedback">
+                    <div className="invalid-feedback d-block">
                       {errores.confirmarClave}
                     </div>
                   )}
@@ -478,7 +566,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
               <div className="d-grid gap-2 mt-4">
                 <button
                   type="submit"
-                  className="btn btn-danger fw-semibold"
+                  className="btn btn-primary fw-semibold"
                   disabled={enviando}
                 >
                   {enviando ? "Creando cuenta..." : "Crear cuenta"}
@@ -487,7 +575,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                 <button
                   type="button"
                   className="btn btn-outline-secondary btn-sm"
-                  onClick={onVolverLogin}
+                  onClick={irALogin}
                 >
                   Ya tengo una cuenta — Iniciar sesión
                 </button>
