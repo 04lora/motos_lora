@@ -1,5 +1,16 @@
 import { useState } from "react";
 
+const LIMITES = {
+  nombres: 30,
+  apellidos: 30,
+  numeroDocumento: 12,
+  telefono: 15,
+  ciudad: 30,
+  correo: 40,
+  contrasena: 50,
+  confirmarClave: 50,
+};
+
 const FORM_REGISTRO_VACIO = {
   correo: "",
   contrasena: "",
@@ -21,6 +32,8 @@ function validarCampoIndividual(campo, valor, formActual) {
     case "nombres":
       if (!texto) return "Los nombres son obligatorios.";
       if (texto.length < 2) return "Mínimo 2 caracteres.";
+      if (texto.length > LIMITES.nombres)
+        return `Máximo ${LIMITES.nombres} caracteres.`;
       if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto))
         return "Solo se permiten letras y espacios.";
       return "";
@@ -28,6 +41,8 @@ function validarCampoIndividual(campo, valor, formActual) {
     case "apellidos":
       if (!texto) return "Los apellidos son obligatorios.";
       if (texto.length < 2) return "Mínimo 2 caracteres.";
+      if (texto.length > LIMITES.apellidos)
+        return `Máximo ${LIMITES.apellidos} caracteres.`;
       if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s]+$/.test(texto))
         return "Solo se permiten letras y espacios.";
       return "";
@@ -47,10 +62,14 @@ function validarCampoIndividual(campo, valor, formActual) {
     case "ciudad":
       if (!texto) return "La ciudad es obligatoria.";
       if (texto.length < 2) return "Ingresa una ciudad válida.";
+      if (texto.length > LIMITES.ciudad)
+        return `Máximo ${LIMITES.ciudad} caracteres.`;
       return "";
 
     case "correo":
       if (!texto) return "El correo es obligatorio.";
+      if (texto.length > LIMITES.correo)
+        return `Máximo ${LIMITES.correo} caracteres.`;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto))
         return "Formato de correo inválido (ej: usuario@dominio.com).";
       return "";
@@ -58,6 +77,8 @@ function validarCampoIndividual(campo, valor, formActual) {
     case "contrasena":
       if (!valor) return "La contraseña es obligatoria.";
       if (valor.length < 6) return "Debe tener al menos 6 caracteres.";
+      if (valor.length > LIMITES.contrasena)
+        return `Máximo ${LIMITES.contrasena} caracteres.`;
       return "";
 
     case "confirmarClave":
@@ -85,14 +106,16 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
   const [errorServidor, setErrorServidor] = useState("");
 
   const actualizarCampo = (campo, valor) => {
-    const nuevoForm = { ...form, [campo]: valor };
+    const limite = LIMITES[campo];
+    const valorAcotado =
+      typeof valor === "string" && limite ? valor.slice(0, limite) : valor;
+    const nuevoForm = { ...form, [campo]: valorAcotado };
     setForm(nuevoForm);
     setTocados((prev) => ({ ...prev, [campo]: true }));
 
-    const msgError = validarCampoIndividual(campo, valor, nuevoForm);
+    const msgError = validarCampoIndividual(campo, valorAcotado, nuevoForm);
     setErrores((prev) => {
       const actualizados = { ...prev, [campo]: msgError };
-      // Si cambia la contraseña, revalidar confirmarClave en tiempo real
       if (campo === "contrasena" && tocados.confirmarClave) {
         actualizados.confirmarClave = validarCampoIndividual(
           "confirmarClave",
@@ -142,10 +165,12 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
     try {
       const nombresLimpios = form.nombres.trim();
       const apellidosLimpios = form.apellidos.trim();
-      const nombreCompleto = `${nombresLimpios} ${apellidosLimpios}`.trim();
+      const nombreCompleto = `${nombresLimpios} ${apellidosLimpios}`
+        .trim()
+        .slice(0, 150);
 
       const resp = await fetch(
-        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") +
+        (import.meta.env.VITE_API_URL || "https://motos-lora.onrender.com") +
           "/auth/registro",
         {
           method: "POST",
@@ -223,6 +248,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     type="text"
                     className={claseInput("nombres")}
                     value={form.nombres}
+                    maxLength={LIMITES.nombres}
                     onChange={(e) => actualizarCampo("nombres", e.target.value)}
                     onBlur={() => marcarTocado("nombres")}
                     placeholder="Tus nombres"
@@ -238,6 +264,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     type="text"
                     className={claseInput("apellidos")}
                     value={form.apellidos}
+                    maxLength={LIMITES.apellidos}
                     onChange={(e) =>
                       actualizarCampo("apellidos", e.target.value)
                     }
@@ -284,7 +311,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     }
                     onBlur={() => marcarTocado("numeroDocumento")}
                     placeholder="Ej: 1020304050"
-                    maxLength={12}
+                    maxLength={LIMITES.numeroDocumento}
                   />
                   {tocados.numeroDocumento && errores.numeroDocumento && (
                     <div className="invalid-feedback">
@@ -308,7 +335,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     }
                     onBlur={() => marcarTocado("telefono")}
                     placeholder="Ej: 3001234567"
-                    maxLength={15}
+                    maxLength={LIMITES.telefono}
                   />
                   {tocados.telefono && errores.telefono && (
                     <div className="invalid-feedback">{errores.telefono}</div>
@@ -321,6 +348,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     type="text"
                     className={claseInput("ciudad")}
                     value={form.ciudad}
+                    maxLength={LIMITES.ciudad}
                     onChange={(e) => actualizarCampo("ciudad", e.target.value)}
                     onBlur={() => marcarTocado("ciudad")}
                     placeholder="Medellín"
@@ -338,6 +366,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     type="email"
                     className={claseInput("correo")}
                     value={form.correo}
+                    maxLength={LIMITES.correo}
                     onChange={(e) => actualizarCampo("correo", e.target.value)}
                     onBlur={() => marcarTocado("correo")}
                     placeholder="correo@ejemplo.com"
@@ -353,6 +382,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     type="password"
                     className={claseInput("contrasena")}
                     value={form.contrasena}
+                    maxLength={LIMITES.contrasena}
                     onChange={(e) =>
                       actualizarCampo("contrasena", e.target.value)
                     }
@@ -374,6 +404,7 @@ export default function Registro({ onRegistroExitoso, onVolverLogin }) {
                     type="password"
                     className={claseInput("confirmarClave")}
                     value={form.confirmarClave}
+                    maxLength={LIMITES.confirmarClave}
                     onChange={(e) =>
                       actualizarCampo("confirmarClave", e.target.value)
                     }

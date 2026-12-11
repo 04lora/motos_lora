@@ -1,9 +1,15 @@
 import { useState } from "react";
 
+const MAX_CORREO = 40;
+const MAX_CONTRASENA = 50;
+
 function validarCampoLogin(campo, valor) {
   if (campo === "correo") {
     const limpio = valor.trim();
     if (!limpio) return "El correo electrónico es obligatorio.";
+    if (limpio.length > MAX_CORREO) {
+      return `El correo no puede superar los ${MAX_CORREO} caracteres.`;
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpio)) {
       return "Ingresa un correo válido (ej: usuario@dominio.com).";
     }
@@ -14,6 +20,9 @@ function validarCampoLogin(campo, valor) {
     if (!valor) return "La contraseña es obligatoria.";
     if (valor.length < 6) {
       return "La contraseña debe tener al menos 6 caracteres.";
+    }
+    if (valor.length > MAX_CONTRASENA) {
+      return `La contraseña no puede superar los ${MAX_CONTRASENA} caracteres.`;
     }
     return "";
   }
@@ -35,7 +44,7 @@ export default function Login({
   const [errorMsg, setErrorMsg] = useState("");
 
   const manejarCambioCorreo = (e) => {
-    const valor = e.target.value;
+    const valor = e.target.value.slice(0, MAX_CORREO);
     setCorreo(valor);
     setTocados((prev) => ({ ...prev, correo: true }));
     setErrores((prev) => ({
@@ -45,7 +54,7 @@ export default function Login({
   };
 
   const manejarCambioContrasena = (e) => {
-    const valor = e.target.value;
+    const valor = e.target.value.slice(0, MAX_CONTRASENA);
     setContrasena(valor);
     setTocados((prev) => ({ ...prev, contrasena: true }));
     setErrores((prev) => ({
@@ -87,7 +96,7 @@ export default function Login({
 
     try {
       const resp = await fetch(
-        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") +
+        (import.meta.env.VITE_API_URL || "https://motos-lora.onrender.com") +
           "/auth/login",
         {
           method: "POST",
@@ -148,6 +157,7 @@ export default function Login({
                   type="email"
                   className={claseInput("correo")}
                   placeholder="Ingresa tu correo"
+                  maxLength={MAX_CORREO}
                   value={correo}
                   onChange={manejarCambioCorreo}
                   onBlur={() => marcarTocado("correo")}
@@ -166,6 +176,7 @@ export default function Login({
                   type="password"
                   className={claseInput("contrasena")}
                   placeholder="Ingresa tu contraseña"
+                  maxLength={MAX_CONTRASENA}
                   value={contrasena}
                   onChange={manejarCambioContrasena}
                   onBlur={() => marcarTocado("contrasena")}

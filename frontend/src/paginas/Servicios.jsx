@@ -1,5 +1,12 @@
 import { useState, useEffect } from 'react';
 
+const LIMITES = {
+  nombre: 30,
+  correo: 40,
+  motoInteres: 40,
+  nota: 800,
+};
+
 export default function Servicios({ usuario, setVista }) {
   const [servicios, setServicios] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -7,8 +14,12 @@ export default function Servicios({ usuario, setVista }) {
   const [servicioDetalle, setServicioDetalle] = useState(null);
   const [servicioSolicitar, setServicioSolicitar] = useState(null);
 
-  const [nombre, setNombre] = useState(() => usuario?.nombre || '');
-  const [correo, setCorreo] = useState(() => usuario?.correo || '');
+  const [nombre, setNombre] = useState(() =>
+    (usuario?.nombre || '').slice(0, LIMITES.nombre)
+  );
+  const [correo, setCorreo] = useState(() =>
+    (usuario?.correo || '').slice(0, LIMITES.correo)
+  );
   const [motoInteres, setMotoInteres] = useState('');
   const [nota, setNota] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -17,7 +28,10 @@ export default function Servicios({ usuario, setVista }) {
   useEffect(() => {
     let activo = true;
 
-    fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/servicios/')
+    fetch(
+      (import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com') +
+        '/servicios/'
+    )
       .then((resp) => {
         if (!resp.ok) throw new Error();
         return resp.json();
@@ -49,9 +63,15 @@ export default function Servicios({ usuario, setVista }) {
   const abrirSolicitud = (servicio) => {
     setServicioSolicitar(servicio);
     setMensajeExito('');
-    if (usuario?.nombre) setNombre(usuario.nombre);
-    if (usuario?.correo) setCorreo(usuario.correo);
-    setNota(`Solicitud de servicio: ${servicio.nombre}. `);
+    if (usuario?.nombre) {
+      setNombre(String(usuario.nombre).slice(0, LIMITES.nombre));
+    }
+    if (usuario?.correo) {
+      setCorreo(String(usuario.correo).slice(0, LIMITES.correo));
+    }
+    setNota(
+      `Solicitud de servicio: ${servicio.nombre}. `.slice(0, LIMITES.nota)
+    );
   };
 
   const enviarSolicitud = async (e) => {
@@ -63,16 +83,26 @@ export default function Servicios({ usuario, setVista }) {
     setMensajeExito('');
 
     try {
-      const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/contacto/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nombre: nombre.trim(),
-          correo: correo.trim(),
-          moto: motoInteres.trim() || servicioSolicitar.nombre,
-          mensaje: `[Servicio: ${servicioSolicitar.nombre}] ${nota.trim()}`,
-        }),
-      });
+      const resp = await fetch(
+        (import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com') +
+          '/contacto/',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombre: nombre.trim(),
+            correo: correo.trim(),
+            moto: (motoInteres.trim() || servicioSolicitar.nombre).slice(
+              0,
+              LIMITES.motoInteres
+            ),
+            mensaje: `[Servicio: ${servicioSolicitar.nombre}] ${nota.trim()}`.slice(
+              0,
+              1000
+            ),
+          }),
+        }
+      );
 
       if (!resp.ok) {
         const data = await resp.json().catch(() => ({}));
@@ -272,10 +302,13 @@ export default function Servicios({ usuario, setVista }) {
                       </label>
                       <input
                         type="text"
+                        maxLength={LIMITES.nombre}
                         className="form-control"
                         required
                         value={nombre}
-                        onChange={(e) => setNombre(e.target.value)}
+                        onChange={(e) =>
+                          setNombre(e.target.value.slice(0, LIMITES.nombre))
+                        }
                       />
                     </div>
 
@@ -285,10 +318,13 @@ export default function Servicios({ usuario, setVista }) {
                       </label>
                       <input
                         type="email"
+                        maxLength={LIMITES.correo}
                         className="form-control"
                         required
                         value={correo}
-                        onChange={(e) => setCorreo(e.target.value)}
+                        onChange={(e) =>
+                          setCorreo(e.target.value.slice(0, LIMITES.correo))
+                        }
                       />
                     </div>
 
@@ -298,10 +334,15 @@ export default function Servicios({ usuario, setVista }) {
                       </label>
                       <input
                         type="text"
+                        maxLength={LIMITES.motoInteres}
                         className="form-control"
                         placeholder="Ej. Honda XRE 300"
                         value={motoInteres}
-                        onChange={(e) => setMotoInteres(e.target.value)}
+                        onChange={(e) =>
+                          setMotoInteres(
+                            e.target.value.slice(0, LIMITES.motoInteres)
+                          )
+                        }
                       />
                     </div>
 
@@ -312,9 +353,12 @@ export default function Servicios({ usuario, setVista }) {
                       <textarea
                         className="form-control"
                         rows="3"
+                        maxLength={LIMITES.nota}
                         required
                         value={nota}
-                        onChange={(e) => setNota(e.target.value)}
+                        onChange={(e) =>
+                          setNota(e.target.value.slice(0, LIMITES.nota))
+                        }
                       ></textarea>
                     </div>
                   </div>

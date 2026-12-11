@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.database.conexion import Base, engine
 from app.models import contacto, moto, pedido, servicio, usuario  # noqa: F401
 from app.routes import (
+    admin,
     auth,
     chatbot,
     contacto as contacto_routes,
@@ -30,6 +31,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(usuarios.router)
+app.include_router(admin.router)
 app.include_router(motos.router)
 app.include_router(servicios.router)
 app.include_router(pedidos.router)

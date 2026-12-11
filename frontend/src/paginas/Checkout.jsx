@@ -1,6 +1,14 @@
 import { useState, useMemo } from 'react';
 import { obtenerUrlImagenMoto } from '../utils/imagenMoto';
 
+const LIMITES = {
+  nombreCliente: 30,
+  correoCliente: 40,
+  telefonoCliente: 15,
+  ciudad: 80,
+  direccionEntrega: 100,
+};
+
 const DEPARTAMENTOS_COSTO = {
   Antioquia: 0,
   Cundinamarca: 180000,
@@ -23,16 +31,18 @@ export default function Checkout({
   const items = Array.isArray(carrito) ? carrito : [];
 
   const [nombreCliente, setNombreCliente] = useState(
-    () => usuario?.nombre || ''
+    () => (usuario?.nombre || '').slice(0, LIMITES.nombreCliente)
   );
   const [correoCliente, setCorreoCliente] = useState(
-    () => usuario?.correo || ''
+    () => (usuario?.correo || '').slice(0, LIMITES.correoCliente)
   );
   const [telefonoCliente, setTelefonoCliente] = useState(
-    () => usuario?.telefono || ''
+    () => (usuario?.telefono || '').slice(0, LIMITES.telefonoCliente)
   );
   const [direccionEntrega, setDireccionEntrega] = useState('');
-  const [ciudad, setCiudad] = useState(() => usuario?.ciudad || 'Medellín');
+  const [ciudad, setCiudad] = useState(
+    () => (usuario?.ciudad || 'Medellín').slice(0, LIMITES.ciudad)
+  );
   const [departamento, setDepartamento] = useState('Antioquia');
   const [estadoSimuladoPago, setEstadoSimuladoPago] = useState('Aprobada');
 
@@ -48,10 +58,14 @@ export default function Checkout({
       errs.nombreCliente = 'El nombre es obligatorio.';
     } else if (nombreCliente.trim().length < 3) {
       errs.nombreCliente = 'Ingresa al menos 3 caracteres.';
+    } else if (nombreCliente.trim().length > LIMITES.nombreCliente) {
+      errs.nombreCliente = `Máximo ${LIMITES.nombreCliente} caracteres.`;
     }
 
     if (!correoCliente.trim()) {
       errs.correoCliente = 'El correo es obligatorio.';
+    } else if (correoCliente.trim().length > LIMITES.correoCliente) {
+      errs.correoCliente = `Máximo ${LIMITES.correoCliente} caracteres.`;
     } else if (!REGEX_EMAIL.test(correoCliente.trim())) {
       errs.correoCliente = 'Ingresa un correo electrónico válido.';
     }
@@ -66,12 +80,16 @@ export default function Checkout({
       errs.ciudad = 'La ciudad es obligatoria.';
     } else if (ciudad.trim().length < 3) {
       errs.ciudad = 'Ingresa una ciudad válida.';
+    } else if (ciudad.trim().length > LIMITES.ciudad) {
+      errs.ciudad = `Máximo ${LIMITES.ciudad} caracteres.`;
     }
 
     if (!direccionEntrega.trim()) {
       errs.direccionEntrega = 'La dirección de entrega es obligatoria.';
     } else if (direccionEntrega.trim().length < 6) {
       errs.direccionEntrega = 'Especifica una dirección más completa.';
+    } else if (direccionEntrega.trim().length > LIMITES.direccionEntrega) {
+      errs.direccionEntrega = `Máximo ${LIMITES.direccionEntrega} caracteres.`;
     }
 
     return errs;
@@ -176,7 +194,10 @@ export default function Checkout({
     setProcesando(true);
 
     try {
-      const respPedido = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/pedidos/', {
+      const apiBase =
+        import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com';
+
+      const respPedido = await fetch(apiBase + '/pedidos/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -200,7 +221,7 @@ export default function Checkout({
         throw new Error(dataPedido.detail || 'No se pudo crear el pedido.');
       }
 
-      const respPago = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/pagos/iniciar', {
+      const respPago = await fetch(apiBase + '/pagos/iniciar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -332,12 +353,15 @@ export default function Checkout({
                     </label>
                     <input
                       type="text"
+                      maxLength={LIMITES.nombreCliente}
                       className={claseInput('nombreCliente', nombreCliente)}
                       value={nombreCliente}
                       onBlur={() => marcarTocado('nombreCliente')}
                       onChange={(e) => {
                         marcarTocado('nombreCliente');
-                        setNombreCliente(e.target.value);
+                        setNombreCliente(
+                          e.target.value.slice(0, LIMITES.nombreCliente)
+                        );
                       }}
                     />
                     {tocados.nombreCliente && erroresCampos.nombreCliente && (
@@ -353,12 +377,15 @@ export default function Checkout({
                     </label>
                     <input
                       type="email"
+                      maxLength={LIMITES.correoCliente}
                       className={claseInput('correoCliente', correoCliente)}
                       value={correoCliente}
                       onBlur={() => marcarTocado('correoCliente')}
                       onChange={(e) => {
                         marcarTocado('correoCliente');
-                        setCorreoCliente(e.target.value);
+                        setCorreoCliente(
+                          e.target.value.slice(0, LIMITES.correoCliente)
+                        );
                       }}
                     />
                     {tocados.correoCliente && erroresCampos.correoCliente && (
@@ -374,13 +401,16 @@ export default function Checkout({
                     </label>
                     <input
                       type="tel"
+                      maxLength={LIMITES.telefonoCliente}
                       className={claseInput('telefonoCliente', telefonoCliente)}
                       placeholder="Escribe tu número de teléfono"
                       value={telefonoCliente}
                       onBlur={() => marcarTocado('telefonoCliente')}
                       onChange={(e) => {
                         marcarTocado('telefonoCliente');
-                        setTelefonoCliente(e.target.value);
+                        setTelefonoCliente(
+                          e.target.value.slice(0, LIMITES.telefonoCliente)
+                        );
                       }}
                     />
                     {tocados.telefonoCliente && erroresCampos.telefonoCliente && (
@@ -413,12 +443,13 @@ export default function Checkout({
                     </label>
                     <input
                       type="text"
+                      maxLength={LIMITES.ciudad}
                       className={claseInput('ciudad', ciudad)}
                       value={ciudad}
                       onBlur={() => marcarTocado('ciudad')}
                       onChange={(e) => {
                         marcarTocado('ciudad');
-                        setCiudad(e.target.value);
+                        setCiudad(e.target.value.slice(0, LIMITES.ciudad));
                       }}
                     />
                     {tocados.ciudad && erroresCampos.ciudad && (
@@ -434,13 +465,16 @@ export default function Checkout({
                     </label>
                     <input
                       type="text"
+                      maxLength={LIMITES.direccionEntrega}
                       className={claseInput('direccionEntrega', direccionEntrega)}
                       placeholder="Carrera / Calle, barrio, referencia"
                       value={direccionEntrega}
                       onBlur={() => marcarTocado('direccionEntrega')}
                       onChange={(e) => {
                         marcarTocado('direccionEntrega');
-                        setDireccionEntrega(e.target.value);
+                        setDireccionEntrega(
+                          e.target.value.slice(0, LIMITES.direccionEntrega)
+                        );
                       }}
                     />
                     {tocados.direccionEntrega &&

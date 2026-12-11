@@ -1,5 +1,11 @@
 import { useState } from 'react';
 
+const LIMITES = {
+  correo: 40,
+  codigo: 6,
+  contrasena: 50,
+};
+
 export default function RecuperarContrasena({ onVolverLogin }) {
   const [paso, setPaso] = useState(1); // 1: pedir código | 2: confirmar código + nueva contraseña
   const [correo, setCorreo] = useState('');
@@ -36,7 +42,8 @@ export default function RecuperarContrasena({ onVolverLogin }) {
     setCargando(true);
     try {
       const resp = await fetch(
-        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/auth/solicitar-recuperacion',
+        (import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com') +
+          '/auth/solicitar-recuperacion',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -55,7 +62,7 @@ export default function RecuperarContrasena({ onVolverLogin }) {
       );
       if (data.codigo_local) {
         setCodigoLocal(data.codigo_local);
-        setCodigo(data.codigo_local);
+        setCodigo(String(data.codigo_local).slice(0, LIMITES.codigo));
       }
       setPaso(2);
     } catch {
@@ -88,7 +95,8 @@ export default function RecuperarContrasena({ onVolverLogin }) {
     setCargando(true);
     try {
       const resp = await fetch(
-        (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/auth/confirmar-recuperacion',
+        (import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com') +
+          '/auth/confirmar-recuperacion',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -163,7 +171,9 @@ export default function RecuperarContrasena({ onVolverLogin }) {
                     <button
                       type="button"
                       className="btn btn-sm btn-outline-success"
-                      onClick={() => setCodigo(codigoLocal)}
+                      onClick={() =>
+                        setCodigo(String(codigoLocal).slice(0, LIMITES.codigo))
+                      }
                     >
                       Usar código
                     </button>
@@ -194,8 +204,11 @@ export default function RecuperarContrasena({ onVolverLogin }) {
                     className="form-control"
                     style={estiloInput}
                     placeholder="Ingresa tu correo"
+                    maxLength={LIMITES.correo}
                     value={correo}
-                    onChange={(e) => setCorreo(e.target.value)}
+                    onChange={(e) =>
+                      setCorreo(e.target.value.slice(0, LIMITES.correo))
+                    }
                     required
                   />
                 </div>
@@ -233,8 +246,11 @@ export default function RecuperarContrasena({ onVolverLogin }) {
                     type="email"
                     className="form-control"
                     style={{ ...estiloInput, backgroundColor: '#f3f4f6' }}
+                    maxLength={LIMITES.correo}
                     value={correo}
-                    onChange={(e) => setCorreo(e.target.value)}
+                    onChange={(e) =>
+                      setCorreo(e.target.value.slice(0, LIMITES.correo))
+                    }
                     required
                   />
                 </div>
@@ -250,12 +266,14 @@ export default function RecuperarContrasena({ onVolverLogin }) {
                   <input
                     id="recCodigo"
                     type="text"
-                    maxLength={6}
+                    maxLength={LIMITES.codigo}
                     className="form-control"
                     style={estiloInput}
                     placeholder="Ej. 482910"
                     value={codigo}
-                    onChange={(e) => setCodigo(e.target.value)}
+                    onChange={(e) =>
+                      setCodigo(e.target.value.slice(0, LIMITES.codigo))
+                    }
                     required
                   />
                 </div>
@@ -274,8 +292,13 @@ export default function RecuperarContrasena({ onVolverLogin }) {
                     className="form-control"
                     style={estiloInput}
                     placeholder="Mínimo 6 caracteres"
+                    maxLength={LIMITES.contrasena}
                     value={nuevaContrasena}
-                    onChange={(e) => setNuevaContrasena(e.target.value)}
+                    onChange={(e) =>
+                      setNuevaContrasena(
+                        e.target.value.slice(0, LIMITES.contrasena)
+                      )
+                    }
                     required
                   />
                 </div>
@@ -300,8 +323,13 @@ export default function RecuperarContrasena({ onVolverLogin }) {
                     }`}
                     style={estiloInput}
                     placeholder="Repite tu nueva contraseña"
+                    maxLength={LIMITES.contrasena}
                     value={confirmarContrasena}
-                    onChange={(e) => setConfirmarContrasena(e.target.value)}
+                    onChange={(e) =>
+                      setConfirmarContrasena(
+                        e.target.value.slice(0, LIMITES.contrasena)
+                      )
+                    }
                     required
                   />
                   {noCoinciden && (

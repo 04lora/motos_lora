@@ -1,5 +1,195 @@
 import { useState, useEffect, useRef } from 'react';
 
+const MAX_MENSAJE = 250;
+
+const PALABRAS_MOTOS_LORA = [
+  'moto',
+  'motos',
+  'motocicleta',
+  'motocicletas',
+  'catalogo',
+  'catálogo',
+  'precio',
+  'precios',
+  'cuanto',
+  'cuánto',
+  'vale',
+  'valen',
+  'costo',
+  'cotizar',
+  'cotizacion',
+  'cotización',
+  'servicio',
+  'servicios',
+  'mantenimiento',
+  'peritaje',
+  'taller',
+  'asesoria',
+  'asesoría',
+  'envio',
+  'envío',
+  'envios',
+  'envíos',
+  'domicilio',
+  'entrega',
+  'medellin',
+  'medellín',
+  'antioquia',
+  'departamento',
+  'pago',
+  'pagos',
+  'pagar',
+  'wompi',
+  'tarjeta',
+  'pedido',
+  'pedidos',
+  'orden',
+  'ordenes',
+  'órdenes',
+  'carrito',
+  'checkout',
+  'comprar',
+  'compra',
+  'cuenta',
+  'registro',
+  'sesion',
+  'sesión',
+  'login',
+  'contrasena',
+  'contraseña',
+  'clave',
+  'recuperar',
+  'horario',
+  'horarios',
+  'atienden',
+  'abren',
+  'cierran',
+  'contacto',
+  'contactar',
+  'telefono',
+  'teléfono',
+  'correo',
+  'email',
+  'ubicacion',
+  'ubicación',
+  'direccion',
+  'dirección',
+  'motos lora',
+  'lora',
+  'yamaha',
+  'honda',
+  'nmax',
+  'xre',
+  'mt-09',
+  'mt09',
+  'xt',
+  'ayuda',
+];
+
+const EJEMPLOS_FUERA_DE_TEMA = [
+  'empanada',
+  'empanadas',
+  'arepa',
+  'arepas',
+  'pizza',
+  'hamburguesa',
+  'comida',
+  'receta',
+  'clima',
+  'lluvia',
+  'futbol',
+  'fútbol',
+  'partido',
+  'pelicula',
+  'película',
+  'musica',
+  'música',
+  'cancion',
+  'canción',
+  'tarea',
+  'matematicas',
+  'matemáticas',
+  'historia',
+  'chiste',
+];
+
+const SALUDOS = ['hola', 'buenas', 'buenos dias', 'buenos días', 'buenas tardes', 'buenas noches', 'hey', 'que tal', 'qué tal'];
+
+function normalizarTexto(texto) {
+  return String(texto || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+function esSaludoSimple(texto) {
+  const limpio = normalizarTexto(texto).replace(/[!¡?¿.,]/g, '');
+  return SALUDOS.includes(limpio);
+}
+
+function esTemaDeMotosLora(texto) {
+  const limpio = normalizarTexto(texto);
+  if (!limpio) return false;
+
+  const tieneFueraDeTema = EJEMPLOS_FUERA_DE_TEMA.some((palabra) =>
+    limpio.includes(normalizarTexto(palabra))
+  );
+  const tieneTemaTienda = PALABRAS_MOTOS_LORA.some((palabra) =>
+    limpio.includes(normalizarTexto(palabra))
+  );
+
+  if (tieneFueraDeTema && !tieneTemaTienda) {
+    return false;
+  }
+
+  return tieneTemaTienda;
+}
+
+function respuestaLocalInteligente(consulta) {
+  const limpio = normalizarTexto(consulta);
+
+  if (esSaludoSimple(consulta)) {
+    return '¡Hola! Soy el asistente virtual de Motos Lora. Puedo ayudarte con información de motocicletas, precios, servicios técnicos, envíos, pagos, pedidos o tu cuenta.';
+  }
+
+  if (
+    limpio.includes('horario') ||
+    limpio.includes('atienden') ||
+    limpio.includes('abren') ||
+    limpio.includes('cierran')
+  ) {
+    return 'Atendemos de lunes a sábado de 8:00 a.m. a 6:00 p.m. en Medellín, Antioquia.';
+  }
+
+  if (
+    limpio.includes('ubicacion') ||
+    limpio.includes('direccion') ||
+    limpio.includes('donde quedan') ||
+    limpio.includes('dónde quedan')
+  ) {
+    return 'Estamos en Medellín, Antioquia, Colombia. También puedes escribirnos al correo contacto@motoslora.com o al teléfono +57 300 000 0000.';
+  }
+
+  if (
+    limpio.includes('envio') ||
+    limpio.includes('domicilio') ||
+    limpio.includes('entrega')
+  ) {
+    return 'En Medellín y Antioquia no tiene costo adicional para la ciudad principal, y para otros departamentos el valor de envío/logística se calcula en el checkout según el destino.';
+  }
+
+  if (
+    limpio.includes('contrasena') ||
+    limpio.includes('clave') ||
+    limpio.includes('recuperar')
+  ) {
+    return 'Si olvidaste tu contraseña, ve a "Iniciar Sesión" y haz clic en "¿Olvidaste tu contraseña?" para generar tu código de recuperación y actualizarla.';
+  }
+
+  return null;
+}
+
 export default function ChatBot({ usuario }) {
   const [abierto, setAbierto] = useState(false);
   const [entrada, setEntrada] = useState('');
@@ -11,7 +201,7 @@ export default function ChatBot({ usuario }) {
       id: 'bienvenida',
       autor: 'bot',
       texto:
-        '¡Hola! Soy el asistente virtual de Motos Lora. Pregúntame sobre catálogo, precios, servicios, horarios, pagos o el estado de tus pedidos.',
+        '¡Hola! Soy el asistente virtual de Motos Lora. Pregúntame sobre motocicletas, precios, servicios, envíos, pagos, horarios o tus pedidos.',
     },
   ]);
 
@@ -22,7 +212,10 @@ export default function ChatBot({ usuario }) {
 
   useEffect(() => {
     let activo = true;
-    fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/chatbot/faq')
+    const apiBase =
+      import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com';
+
+    fetch(apiBase + '/chatbot/faq')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (activo && Array.isArray(data?.preguntas_frecuentes)) {
@@ -39,7 +232,9 @@ export default function ChatBot({ usuario }) {
   const enviarMensaje = async (textoDirecto) => {
     const consulta = (
       typeof textoDirecto === 'string' ? textoDirecto : entrada
-    ).trim();
+    )
+      .trim()
+      .slice(0, MAX_MENSAJE);
     if (!consulta || enviando) return;
 
     const msgUsuario = {
@@ -55,7 +250,32 @@ export default function ChatBot({ usuario }) {
     setEnviando(true);
 
     try {
-      const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/chatbot/consulta', {
+      if (!esTemaDeMotosLora(consulta) && !esSaludoSimple(consulta)) {
+        setMensajes((prev) => [
+          ...prev,
+          {
+            id: siguienteId('b'),
+            autor: 'bot',
+            texto:
+              'Solo puedo ayudarte con temas de Motos Lora (motocicletas, precios, servicios, envíos, pagos, pedidos, horarios o tu cuenta). ¿En qué te puedo apoyar respecto a la tienda?',
+          },
+        ]);
+        return;
+      }
+
+      const respuestaRapida = respuestaLocalInteligente(consulta);
+      if (respuestaRapida) {
+        setMensajes((prev) => [
+          ...prev,
+          { id: siguienteId('b'), autor: 'bot', texto: respuestaRapida },
+        ]);
+        return;
+      }
+
+      const apiBase =
+        import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com';
+
+      const resp = await fetch(apiBase + '/chatbot/consulta', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -66,7 +286,7 @@ export default function ChatBot({ usuario }) {
       const data = await resp.json().catch(() => ({}));
       const respuestaTexto =
         data.respuesta ||
-        'Estoy aquí para ayudarte con información sobre Motos Lora.';
+        'Puedo orientarte sobre catálogo de motos, precios, servicios técnicos, envíos, pagos o el estado de tus pedidos en Motos Lora.';
 
       setMensajes((prev) => [
         ...prev,
@@ -178,10 +398,13 @@ export default function ChatBot({ usuario }) {
           >
             <input
               type="text"
+              maxLength={MAX_MENSAJE}
               className="form-control form-control-sm"
               placeholder="Escribe tu pregunta..."
               value={entrada}
-              onChange={(e) => setEntrada(e.target.value)}
+              onChange={(e) =>
+                setEntrada(e.target.value.slice(0, MAX_MENSAJE))
+              }
             />
             <button
               type="submit"

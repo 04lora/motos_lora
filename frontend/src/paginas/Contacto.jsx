@@ -1,5 +1,12 @@
 import { useState } from 'react';
 
+const LIMITES = {
+  nombre: 30,
+  correo: 40,
+  moto: 40,
+  mensaje: 1000,
+};
+
 export default function Contacto() {
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
@@ -16,16 +23,20 @@ export default function Contacto() {
     setErrorMsg('');
 
     try {
-      const resp = await fetch((import.meta.env.VITE_API_URL || "http://127.0.0.1:8000") + '/contacto/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          nombre,
-          correo,
-          moto,
-          mensaje,
-        }),
-      });
+      const resp = await fetch(
+        (import.meta.env.VITE_API_URL || 'https://motos-lora.onrender.com') +
+          '/contacto/',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombre: nombre.trim(),
+            correo: correo.trim(),
+            moto: moto.trim(),
+            mensaje: mensaje.trim(),
+          }),
+        }
+      );
 
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
@@ -92,10 +103,13 @@ export default function Contacto() {
               <input
                 id="nombre"
                 type="text"
+                maxLength={LIMITES.nombre}
                 className="form-control"
                 placeholder="Escribe tu nombre"
                 value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
+                onChange={(e) =>
+                  setNombre(e.target.value.slice(0, LIMITES.nombre))
+                }
                 required
               />
             </div>
@@ -107,10 +121,13 @@ export default function Contacto() {
               <input
                 id="correo"
                 type="email"
+                maxLength={LIMITES.correo}
                 className="form-control"
                 placeholder="correo@ejemplo.com"
                 value={correo}
-                onChange={(e) => setCorreo(e.target.value)}
+                onChange={(e) =>
+                  setCorreo(e.target.value.slice(0, LIMITES.correo))
+                }
                 required
               />
             </div>
@@ -122,10 +139,11 @@ export default function Contacto() {
               <input
                 id="moto"
                 type="text"
+                maxLength={LIMITES.moto}
                 className="form-control"
                 placeholder="Ej. Yamaha MT-09, Honda XRE 300, Nmax 155..."
                 value={moto}
-                onChange={(e) => setMoto(e.target.value)}
+                onChange={(e) => setMoto(e.target.value.slice(0, LIMITES.moto))}
               />
             </div>
 
@@ -136,10 +154,13 @@ export default function Contacto() {
               <textarea
                 id="mensaje"
                 rows="4"
+                maxLength={LIMITES.mensaje}
                 className="form-control"
                 placeholder="Cuéntanos qué necesitas..."
                 value={mensaje}
-                onChange={(e) => setMensaje(e.target.value)}
+                onChange={(e) =>
+                  setMensaje(e.target.value.slice(0, LIMITES.mensaje))
+                }
                 required
               ></textarea>
             </div>
